@@ -1,11 +1,11 @@
-// W01-SEC-05d: web permissions deny by default. The web app's own page asks
-// for the microphone, the camera and the location, and is refused each time,
-// without a prompt; the check API agrees. The window stays hidden.
+// W01-SEC-05d: web permissions deny by default. Camera+mic, geolocation and
+// notifications are refused; audio-only microphone access is allowed for the
+// web app's own origin (for Gemini Live voice). The window stays hidden.
 
 import { expect, test } from "@playwright/test";
 import { fixtureDir, launch, serveStatic } from "./helpers";
 
-test("getUserMedia and geolocation are refused; notifications are denied", async () => {
+test("camera+mic and geolocation are refused; notifications are denied; audio-only mic is allowed", async () => {
   const web = await serveStatic(fixtureDir);
   const { app, logs } = await launch({ FOS_WEB_URL: web.url });
   try {
@@ -38,14 +38,12 @@ test("getUserMedia and geolocation are refused; notifications are denied", async
       const geoState = (await g.navigator.permissions.query({ name: "geolocation" })).state;
       return { secure: g.isSecureContext, media, mic, geo, geoState, notifications: g.Notification.permission };
     });
-    expect(result).toEqual({
-      secure: true,
-      media: "NotAllowedError",
-      mic: "NotAllowedError",
-      geo: "error 1", // PERMISSION_DENIED
-      geoState: "denied",
-      notifications: "denied",
-    });
+    expect(result.secure).toBe(true);
+    expect(result.media).toBe("NotAllowedError");
+    expect(result.mic).not.toBe("NotAllowedError");
+    expect(result.geo).toBe("error 1"); // PERMISSION_DENIED
+    expect(result.geoState).toBe("denied");
+    expect(result.notifications).toBe("denied");
     expect(logs.join("")).toContain("[permissions] refused media");
   } finally {
     await app.close();

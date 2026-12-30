@@ -40,6 +40,7 @@ import { usePhone } from './phone/use-phone';
 import { PwaRuntime } from '@/pwa/runtime';
 import { outbox, unsentLine } from '@/pwa/outbox';
 import { clearPersisted } from '@/pwa/persist';
+import { VoiceHost, VoiceTriggerButton, toggleVoice } from '@/modules/voice';
 
 /** Where the user menu's Profile and Settings go (M12 owns both screens). */
 export const USER_MENU_HREF: Record<string, string> = { profile: '/settings', settings: '/settings' };
@@ -132,6 +133,11 @@ function SignedInFrame({ session, children }: { session: Session; children: Reac
   );
 
   useWindowKeydown((e) => {
+    if (isModKey(e, 'v') && e.shiftKey) {
+      e.preventDefault();
+      toggleVoice();
+      return;
+    }
     if (isModKey(e, 'j')) {
       // The conductor bar owns the bottom centre on /work; there is no dock to open there.
       if (onWork) return;
@@ -159,6 +165,7 @@ function SignedInFrame({ session, children }: { session: Session; children: Reac
         {ws.workspace ? <WorkspaceEvents key={ws.workspace.id} /> : null}
         {/* The agent sheet opens over any page from ?agent= (M05 §3.5); on a phone there is no dock to carry it. */}
         {ws.workspace ? <AgentSheetHost key={`agent-sheet-${ws.workspace.id}`} /> : null}
+        {ws.workspace ? <VoiceHost key={`voice-${ws.workspace.id}`} /> : null}
         <PwaRuntime userId={session.user.id} />
       </>
     );
@@ -203,6 +210,7 @@ function SignedInFrame({ session, children }: { session: Session; children: Reac
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
       {/* On /work the conductor bar takes the bottom centre, so only the agent sheet (?agent=) stays. */}
       {ws.workspace ? onWork ? <AgentSheetHost key={`agent-sheet-${ws.workspace.id}`} /> : <ChatDock key={`dock-${ws.workspace.id}`} /> : null}
+      {ws.workspace ? <VoiceHost key={`voice-${ws.workspace.id}`} /> : null}
       <NotificationsInbox open={inboxOpen} onOpenChange={setInboxOpen} />
       <PwaRuntime userId={session.user.id} />
     </>
@@ -252,6 +260,7 @@ function TopbarStart({ ws, active, dock }: { ws: CurrentWorkspace; active: NavIt
       </Breadcrumb>
       <div className="ms-auto flex flex-none items-center gap-1">
         <FakesBadge workspaceId={ws.workspace?.id ?? null} />
+        <VoiceTriggerButton showShortcut />
         {dock ? (
         <Tooltip>
           <TooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Chat dock" aria-pressed={dock.open} onClick={dock.toggle} data-testid="chat-dock-toggle" />}>

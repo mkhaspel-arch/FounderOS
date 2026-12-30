@@ -8,6 +8,7 @@ import {
   protocol,
   net,
   session,
+  systemPreferences,
 } from "electron";
 import os from "os";
 import path from "path";
@@ -585,12 +586,20 @@ async function initialize(): Promise<void> {
     isBypassFlag: () => isBypassFlag,
   });
 
-  // Web permissions deny by default (W01-SEC-05d): only clipboard writes and
-  // fullscreen, and only for the web app's own page.
+  // Web permissions deny by default (W01-SEC-05d): only clipboard writes,
+  // fullscreen, and audio-only microphone access for the web app's own page.
   installPermissionHandlers(
     session.defaultSession,
     () => webAppOrigin(getWebTarget()),
     urlOrigin,
+    {
+      requestAudioAccess: async () => {
+        if (process.platform !== "darwin") return true;
+        const status = systemPreferences.getMediaAccessStatus("microphone");
+        if (status === "granted") return true;
+        return systemPreferences.askForMediaAccess("microphone");
+      },
+    },
   );
 
   // The local browser view's own partition (S-E-01 to S-E-03): hardened

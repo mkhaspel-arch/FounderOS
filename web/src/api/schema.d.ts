@@ -8789,6 +8789,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fos/voice/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voice configuration state and available presets */
+        get: operations["voiceConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fos/voice/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a Gemini Live WebRTC session via backend SDP exchange */
+        post: operations["voiceSessionCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fos/voice/sessions/{id}/reconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconnect an existing Gemini Live interaction with a fresh SDP offer */
+        post: operations["voiceSessionReconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fos/voice/tool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Execute an allow-listed FounderOS tool on behalf of a live voice call */
+        post: operations["voiceToolExecute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -19763,6 +19831,58 @@ export interface components {
             skipped: number;
             /** @description Ollama rows from a GladOS-shape push */
             dropped: number;
+        };
+        VoiceOption: {
+            id: string;
+            label: string;
+        };
+        VoiceConfig: {
+            configured: boolean;
+            fake: boolean;
+            model: string;
+            models: components["schemas"]["VoiceOption"][];
+            default_voice: string;
+            voices: components["schemas"]["VoiceOption"][];
+            detail?: string;
+        };
+        VoiceSessionRequest: {
+            offer_sdp: string;
+            model?: string;
+            voice?: string;
+            language?: string;
+            thread_id?: string;
+            route?: string;
+            title?: string;
+        };
+        VoiceSessionResponse: {
+            interaction_id: string;
+            answer_sdp: string;
+            model: string;
+            voice: string;
+        };
+        VoiceReconnectRequest: {
+            offer_sdp: string;
+        };
+        VoiceReconnectResponse: {
+            interaction_id: string;
+            answer_sdp: string;
+        };
+        VoiceToolRequest: {
+            call_id?: string;
+            name: string;
+            arguments?: {
+                [key: string]: unknown;
+            };
+            thread_id?: string;
+            route?: string;
+            title?: string;
+        };
+        VoiceToolResponse: {
+            call_id?: string;
+            name: string;
+            is_error: boolean;
+            result: unknown;
+            summary?: string;
         };
     };
     responses: {
@@ -38027,6 +38147,125 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    voiceConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The active workspace. Not a member, or no such workspace, is a 404. */
+                "X-Workspace-ID": components["parameters"]["WorkspaceHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    voiceSessionCreate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The active workspace. Not a member, or no such workspace, is a 404. */
+                "X-Workspace-ID": components["parameters"]["WorkspaceHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    voiceSessionReconnect: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The active workspace. Not a member, or no such workspace, is a 404. */
+                "X-Workspace-ID": components["parameters"]["WorkspaceHeader"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceReconnectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceReconnectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    voiceToolExecute: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The active workspace. Not a member, or no such workspace, is a 404. */
+                "X-Workspace-ID": components["parameters"]["WorkspaceHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceToolRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceToolResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

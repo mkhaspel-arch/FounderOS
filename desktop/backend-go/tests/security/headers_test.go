@@ -59,7 +59,7 @@ func TestSecurityHeaders(t *testing.T) {
 
 		// Should restrict dangerous features
 		assert.Contains(t, header, "geolocation=()", "Should restrict geolocation")
-		assert.Contains(t, header, "microphone=()", "Should restrict microphone")
+		assert.Contains(t, header, "microphone=(self)", "Should restrict microphone to same origin")
 		assert.Contains(t, header, "camera=()", "Should restrict camera")
 	})
 
@@ -169,22 +169,20 @@ func TestHSTSConfiguration(t *testing.T) {
 func TestPermissionsPolicyDetails(t *testing.T) {
 	policy := buildPermissionsPolicy()
 
-	dangerousFeatures := []string{
-		"geolocation",
-		"microphone",
-		"camera",
-		"payment",
-		"usb",
-		"magnetometer",
-		"gyroscope",
-		"accelerometer",
+	expectedPolicies := map[string]string{
+		"geolocation":   "geolocation=()",
+		"microphone":    "microphone=(self)",
+		"camera":        "camera=()",
+		"payment":       "payment=()",
+		"usb":           "usb=()",
+		"magnetometer":  "magnetometer=()",
+		"gyroscope":     "gyroscope=()",
+		"accelerometer": "accelerometer=()",
 	}
 
-	for _, feature := range dangerousFeatures {
+	for feature, expected := range expectedPolicies {
 		t.Run("Restrict_"+feature, func(t *testing.T) {
-			// Features should be restricted with ()
-			expected := feature + "=()"
-			assert.Contains(t, policy, expected, feature+" should be restricted")
+			assert.Contains(t, policy, expected, feature+" should match expected policy")
 		})
 	}
 }
@@ -332,7 +330,7 @@ func buildHSTS() string {
 func buildPermissionsPolicy() string {
 	restrictions := []string{
 		"geolocation=()",
-		"microphone=()",
+		"microphone=(self)",
 		"camera=()",
 		"payment=()",
 		"usb=()",

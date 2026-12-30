@@ -103,6 +103,8 @@ tags:
     description: 'M11: budgets behind the spend gate, the ledger views, models, credits, the owner view and billing'
   - name: Usage worker
     description: 'W04: other machines push their folded Claude Code and Codex readings with a reporter or Studio worker token'
+  - name: Voice
+    description: Two-way Gemini Live voice interaction over WebRTC with FounderOS tool execution
 components:
   securitySchemes:
     sessionCookie:
@@ -33624,6 +33626,130 @@ components:
         dropped:
           type: integer
           description: Ollama rows from a GladOS-shape push
+    VoiceOption:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+    VoiceConfig:
+      type: object
+      required:
+        - configured
+        - fake
+        - model
+        - models
+        - default_voice
+        - voices
+      properties:
+        configured:
+          type: boolean
+        fake:
+          type: boolean
+        model:
+          type: string
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/VoiceOption'
+        default_voice:
+          type: string
+        voices:
+          type: array
+          items:
+            $ref: '#/components/schemas/VoiceOption'
+        detail:
+          type: string
+    VoiceSessionRequest:
+      type: object
+      required:
+        - offer_sdp
+      properties:
+        offer_sdp:
+          type: string
+        model:
+          type: string
+        voice:
+          type: string
+        language:
+          type: string
+        thread_id:
+          type: string
+        route:
+          type: string
+        title:
+          type: string
+    VoiceSessionResponse:
+      type: object
+      required:
+        - interaction_id
+        - answer_sdp
+        - model
+        - voice
+      properties:
+        interaction_id:
+          type: string
+        answer_sdp:
+          type: string
+        model:
+          type: string
+        voice:
+          type: string
+    VoiceReconnectRequest:
+      type: object
+      required:
+        - offer_sdp
+      properties:
+        offer_sdp:
+          type: string
+    VoiceReconnectResponse:
+      type: object
+      required:
+        - interaction_id
+        - answer_sdp
+      properties:
+        interaction_id:
+          type: string
+        answer_sdp:
+          type: string
+    VoiceToolRequest:
+      type: object
+      required:
+        - name
+      properties:
+        call_id:
+          type: string
+        name:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
+        thread_id:
+          type: string
+        route:
+          type: string
+        title:
+          type: string
+    VoiceToolResponse:
+      type: object
+      required:
+        - name
+        - is_error
+        - result
+      properties:
+        call_id:
+          type: string
+        name:
+          type: string
+        is_error:
+          type: boolean
+        result: {}
+        summary:
+          type: string
 paths:
   /api/v1/fos/agents:
     get:
@@ -55080,3 +55206,128 @@ paths:
           description: Over 1 MB
         '429':
           description: Pushed under a minute ago
+  /api/v1/fos/voice/config:
+    get:
+      tags:
+        - Voice
+      operationId: voiceConfig
+      summary: Voice configuration state and available presets
+      x-action-class: read
+      x-min-role: member
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/fos/voice/sessions:
+    post:
+      tags:
+        - Voice
+      operationId: voiceSessionCreate
+      summary: Create a Gemini Live WebRTC session via backend SDP exchange
+      x-action-class: spend
+      x-min-role: member
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceSessionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/NotConfigured'
+  /api/v1/fos/voice/sessions/{id}/reconnect:
+    post:
+      tags:
+        - Voice
+      operationId: voiceSessionReconnect
+      summary: Reconnect an existing Gemini Live interaction with a fresh SDP offer
+      x-action-class: write
+      x-min-role: member
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceReconnectRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceReconnectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/NotConfigured'
+  /api/v1/fos/voice/tool:
+    post:
+      tags:
+        - Voice
+      operationId: voiceToolExecute
+      summary: Execute an allow-listed FounderOS tool on behalf of a live voice call
+      x-action-class: write
+      x-min-role: member
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoiceToolRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceToolResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'

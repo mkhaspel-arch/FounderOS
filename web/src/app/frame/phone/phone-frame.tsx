@@ -18,6 +18,7 @@ import { ErrorState, RoutePending } from '../../errors';
 import { BrandMark } from '../../shell/brand-mark';
 import { FirstWorkspace } from '../create-workspace';
 import { FakesBadge } from '../fakes-badge';
+import { VoiceTriggerButton } from '@/modules/voice';
 import { CaptureForm } from './capture-form';
 import { MORE_FIRST, detailOf, isViewOnlyPath, moreViewOnly, phoneTitle } from './routes';
 
@@ -87,6 +88,7 @@ export function PhoneFrame({ session, ws, moduleOff, notFound, children }: { ses
             {title}
           </h1>
           <FakesBadge workspaceId={ws.workspace?.id ?? null} />
+          <VoiceTriggerButton size="icon-lg" className="size-11" />
           <Button
             variant="ghost"
             size="icon-lg"

@@ -174,7 +174,7 @@ func TestSecurityHeaders_PermissionsPolicy(t *testing.T) {
 	// All dangerous features should be restricted
 	dangerousFeatures := []string{
 		"geolocation=()",
-		"microphone=()",
+		"microphone=(self)",
 		"camera=()",
 		"payment=()",
 		"usb=()",
@@ -206,7 +206,7 @@ func TestBuildPermissionsPolicy(t *testing.T) {
 
 	expectedRestrictions := []string{
 		"geolocation=()",
-		"microphone=()",
+		"microphone=(self)",
 		"camera=()",
 		"payment=()",
 		"usb=()",

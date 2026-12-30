@@ -12,6 +12,7 @@ import { screenBody, useCurrentScreenContext } from '../screen-context';
 import { ModelNotSetUp, ThreadView, modelLabel } from '../thread-view';
 import { useThread } from '../use-thread';
 import { useConductorThread } from './thread';
+import { VoiceTriggerButton } from '@/modules/voice';
 
 /**
  * The conductor bar's contents (2.2 A §1 point 1, A-01): what A puts inside
@@ -176,6 +177,7 @@ function CompactBar({ thread, onExpand }: { thread: Thread; onExpand: () => void
             <Square /> Stop
           </Button>
         ) : null}
+        <VoiceTriggerButton threadId={thread.id} />
         <Button size="icon-sm" variant="ghost" aria-label="Expand to the conductor thread" onClick={onExpand} data-testid="conductor-expand">
           <ChevronUp />
         </Button>

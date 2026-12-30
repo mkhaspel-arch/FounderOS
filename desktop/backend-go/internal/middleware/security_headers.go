@@ -104,7 +104,7 @@ func buildPermissionsPolicy() string {
 	// Restrict all dangerous browser features by default
 	restrictions := []string{
 		"geolocation=()",
-		"microphone=()",
+		"microphone=(self)",
 		"camera=()",
 		"payment=()",
 		"usb=()",

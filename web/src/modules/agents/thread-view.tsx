@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
+import { VoiceTriggerButton } from '@/modules/voice';
 import { Paperclip, Pencil, RotateCcw, Square, Users } from 'lucide-react';
 import { Ask } from '@/components/ui/ask';
 import { Attachment, AttachmentList } from '@/components/ui/attachment';
@@ -647,6 +648,7 @@ export function ThreadView({ thread, title, className, autoFocus, refs }: Thread
                 <Button size="icon-sm" variant="ghost" aria-label="Attach files" disabled={files.length >= MAX_FILES} disabledReason={files.length >= MAX_FILES ? `At most ${MAX_FILES} files` : undefined} onClick={() => fileInput.current?.click()}>
                   <Paperclip />
                 </Button>
+                <VoiceTriggerButton threadId={thread.id} />
               </>
             )
           }

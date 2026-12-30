@@ -50,6 +50,7 @@ import (
 	"github.com/rhl/businessos-backend/internal/founderos/studio"
 	"github.com/rhl/businessos-backend/internal/founderos/terminals"
 	"github.com/rhl/businessos-backend/internal/founderos/usage"
+	"github.com/rhl/businessos-backend/internal/founderos/voice"
 	redisClient "github.com/rhl/businessos-backend/internal/redis"
 )
 
@@ -318,6 +319,8 @@ func RegisterRoutes(api *gin.RouterGroup, auth gin.HandlerFunc, d *platform.Deps
 	// Module packages register here as they land.
 	// 2.2 P: /fos/modules and /fos/apps (P-04, P-10).
 	modules.Register(session, d)
+	// Gemini Live voice: /fos/voice/*
+	voice.Register(session, d)
 	platform.RegisterWorker(worker, d)
 	compute.RegisterOpen(api, d)
 }
