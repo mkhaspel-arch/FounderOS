@@ -65,8 +65,8 @@ type IntegrationRouter struct {
 // NewIntegrationRouter creates a new integration router with all providers initialized.
 func NewIntegrationRouter(pool *pgxpool.Pool) *IntegrationRouter {
 	// Initialize legacy providers (unified)
-	// Only request basic scopes (calendar + gmail) - other APIs must be enabled in Google Cloud Console first
-	googleProvider := google.NewProvider(pool, []string{"calendar", "gmail"})
+	// Only request basic scopes (calendar + gmail + drive) - other APIs must be enabled in Google Cloud Console first
+	googleProvider := google.NewProvider(pool, []string{"calendar", "gmail", "drive"})
 	// Only request basic scopes for Microsoft
 	microsoftProvider := microsoft.NewProvider(pool, []string{"calendar", "mail", "teams"})
 	slackProvider := slack.NewProvider(pool)

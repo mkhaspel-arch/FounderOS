@@ -80,6 +80,7 @@ var checks = map[string]checkFunc{
 	"manychat":       checkManyChat,
 	"gmail":          oauthGET("https://gmail.googleapis.com", "/gmail/v1/users/me/profile", "Gmail", nil),
 	"googlecalendar": oauthGET("https://www.googleapis.com", "/calendar/v3/users/me/calendarList?maxResults=1", "Google Calendar", nil),
+	"googledrive":    oauthGET("https://www.googleapis.com", "/drive/v3/about?fields=user", "Google Drive", nil),
 	"microsoft":      oauthGET("https://graph.microsoft.com", "/v1.0/me", "Outlook", nil),
 	"slack":          checkSlack,
 	"notion":         oauthGET("https://api.notion.com", "/v1/users/me", "Notion", map[string]string{"Notion-Version": "2022-06-28"}),

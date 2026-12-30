@@ -23,9 +23,9 @@ func InitializeProviders(pool *pgxpool.Pool) {
 	// PRODUCTIVITY INTEGRATIONS
 	// ============================================================================
 
-	// Google Workspace - Only request basic scopes (calendar + gmail)
+	// Google Workspace - Request basic scopes (calendar + gmail + drive)
 	// Other APIs must be enabled in Google Cloud Console first
-	googleProvider := google.NewProvider(pool, []string{"calendar", "gmail"})
+	googleProvider := google.NewProvider(pool, []string{"calendar", "gmail", "drive"})
 	integrations.Register(googleProvider)
 
 	// Microsoft 365 - Only request basic scopes (calendar + mail)
@@ -89,7 +89,7 @@ func InitializeProviders(pool *pgxpool.Pool) {
 func InitializeProvider(pool *pgxpool.Pool, name string) error {
 	switch name {
 	case "google":
-		integrations.Register(google.NewProvider(pool, []string{"calendar", "gmail"}))
+		integrations.Register(google.NewProvider(pool, []string{"calendar", "gmail", "drive"}))
 	case "microsoft":
 		integrations.Register(microsoft.NewProvider(pool, []string{"calendar", "mail"}))
 	case "slack":
@@ -115,7 +115,7 @@ func InitializeProvider(pool *pgxpool.Pool, name string) error {
 // GetGoogleProvider returns a Google provider instance with basic features.
 // Use this when you need direct access to Google-specific methods.
 func GetGoogleProvider(pool *pgxpool.Pool) *google.Provider {
-	return google.NewProvider(pool, []string{"calendar", "gmail"})
+	return google.NewProvider(pool, []string{"calendar", "gmail", "drive"})
 }
 
 // GetGoogleProviderWithFeatures returns a Google provider with specific features.

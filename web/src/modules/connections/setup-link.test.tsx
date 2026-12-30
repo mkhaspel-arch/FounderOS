@@ -36,7 +36,7 @@ describe('setupHrefFor (M10 §5.6)', () => {
 
   it('every slug in the generated catalogue resolves to itself', () => {
     expect(CONNECTION_SLUGS).toHaveLength(69);
-    expect(CONNECTABLE_SLUGS).toHaveLength(21);
+    expect(CONNECTABLE_SLUGS).toHaveLength(22);
     for (const s of CONNECTION_SLUGS) expect(resolveSlug(s)).toBe(s);
     expect(resolveSlug('instagram')).toBeNull();
   });

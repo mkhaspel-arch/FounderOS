@@ -111,6 +111,7 @@ func Boot(ctx context.Context, pool, upstream *pgxpool.Pool, redisConnected bool
 		d.Log.Warn("founderos: could not schedule "+links.JobType, "err", err)
 	}
 	connections.Boot(ctx, d, d.UpstreamDB())
+	brain.From(d).StartDriveSync(ctx)
 	startLocal(ctx, d)        // W13: Canopy's probe and key push (local build only)
 	demo.From(d).Start(ctx)   // W12: finish cut-short teardowns, the daily advance
 	registerStartedDaemons(d) // M09: the workers above, as Blueprint daemons
@@ -221,14 +222,17 @@ func registerOutboundClients(d *platform.Deps) {
 }
 
 // registerDriveHealth reports the Drive source (§6.14): the fake when
-// FOS_FAKES names drive, else it waits on M10's Google connection.
+// FOS_FAKES names drive, else checks the workspace's Google OAuth Drive scope.
 func registerDriveHealth(d *platform.Deps) {
 	sw := fakes.NewSwitch(fakes.ScenarioFor(nil, "drive"))
 	d.Services.Register("drive", "Google Drive", func(ctx context.Context) platform.ServiceHealth {
 		if d.Clients.UseFake(ctx, "drive") {
 			return sw.Health(false)
 		}
-		return platform.ServiceHealth{State: platform.StateNotSetUp, Detail: "Google Drive connects through Connections (M10)."}
+		if studio.DriveReady(ctx, d) {
+			return platform.ServiceHealth{State: platform.StateLive, Detail: "Connected via Google Drive."}
+		}
+		return platform.ServiceHealth{State: platform.StateNotSetUp, Detail: "Connect Google Drive in Connections."}
 	})
 }
 

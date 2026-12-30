@@ -54,31 +54,39 @@ func (fakeDrive) Configured(context.Context) bool { return true }
 // resolver plays the fake's files only for scopes that resolve to it.
 func newDrive(d *platform.Deps) (real, fake DriveSource) {
 	f := fakes.NewDrive()
+	r := newOAuthDrive(d)
 	if st := storage.From(d); st != nil {
-		storage.Attach(d, storage.NewStore(storage.OptionsFor(d.Config, storage.Options{Backend: st.Backend(), Drive: scopedDriveResolver{d: d, fake: f}, Now: d.Now})))
+		storage.Attach(d, storage.NewStore(storage.OptionsFor(d.Config, storage.Options{Backend: st.Backend(), Drive: scopedDriveResolver{d: d, real: r, fake: f}, Now: d.Now})))
 	}
-	return notConfiguredDrive{}, fakeDrive{f}
+	return r, fakeDrive{f}
 }
 
-// scopedDriveResolver serves Drive keys from the fake for scopes that resolve
-// to it, and answers not configured for the rest (M10 has no reader yet).
+// scopedDriveResolver serves Drive keys from the fake for demo/fake scopes,
+// and delegates to the workspace's OAuth Google Drive client otherwise.
 type scopedDriveResolver struct {
 	d    *platform.Deps
+	real *oauthDrive
 	fake *fakes.Drive
 }
 
 func (r scopedDriveResolver) Stat(ctx context.Context, ws uuid.UUID, fileID string) (storage.Object, error) {
-	if !r.d.Clients.UseFake(ctx, "drive") {
-		return storage.Object{}, storage.ErrNotConfigured
+	if r.d.Clients.UseFake(ctx, "drive") {
+		return r.fake.Stat(ctx, ws, fileID)
 	}
-	return r.fake.Stat(ctx, ws, fileID)
+	if r.real != nil {
+		return r.real.Stat(ctx, ws, fileID)
+	}
+	return storage.Object{}, storage.ErrNotConfigured
 }
 
 func (r scopedDriveResolver) Open(ctx context.Context, ws uuid.UUID, fileID string, rng *storage.Range) (io.ReadCloser, storage.Object, error) {
-	if !r.d.Clients.UseFake(ctx, "drive") {
-		return nil, storage.Object{}, storage.ErrNotConfigured
+	if r.d.Clients.UseFake(ctx, "drive") {
+		return r.fake.Open(ctx, ws, fileID, rng)
 	}
-	return r.fake.Open(ctx, ws, fileID, rng)
+	if r.real != nil {
+		return r.real.Open(ctx, ws, fileID, rng)
+	}
+	return nil, storage.Object{}, storage.ErrNotConfigured
 }
 
 // FakeDrive returns the drive fake when FOS_FAKES names drive (tests), or nil.
