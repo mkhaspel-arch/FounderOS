@@ -28,8 +28,8 @@ import {
 import { APPS_PARTITION } from '../shared/apps';
 import { CH, type AppConfig, type ChatStatus, type MenuCommand } from '../shared/channels';
 import type { CwdChoice } from '../shared/ipc-schemas';
-import { DEFAULT_FOUNDEROS_URL, guestNavigation, isSafeExternalUrl, isTrustedRendererUrl, resolveBaseUrl } from '../shared/urls';
-import { fetchOrg } from './backend';
+import { DEFAULT_FOUNDEROS_URL, LOCAL_FOUNDEROS_2_URL, guestNavigation, isSafeExternalUrl, isTrustedRendererUrl, resolveBaseUrl } from '../shared/urls';
+import { createOrgFetcher } from './founderos2';
 import { contentHandler, contentTransport } from './content-os';
 import { createCompanyMemory } from './company-memory';
 import { createUsageReader } from './usage';
@@ -287,8 +287,20 @@ function appConfig(): AppConfig {
 }
 
 function registerIpc(): void {
-  const memory = createCompanyMemory({ home: HOME, repo: REPO_PATH ?? defaultRepoPath(HOME), baseUrl: BASE.url,
-    fetcher: (url, init) => net.fetch(url, init), show: file => shell.showItemInFolder(file) });
+  const orgFetcher = createOrgFetcher({
+    fetcher: (url, init) => net.fetch(url, init),
+    baseUrl: BASE.url,
+    fallbackUrl: BASE.source === 'default' ? LOCAL_FOUNDEROS_2_URL : undefined,
+    workspaceId: process.env.FOUNDEROS_WORKSPACE_ID?.trim() || undefined,
+  });
+  const memory = createCompanyMemory({
+    home: HOME,
+    repo: REPO_PATH ?? defaultRepoPath(HOME),
+    baseUrl: BASE.url,
+    fetcher: (url, init) => net.fetch(url, init),
+    show: file => shell.showItemInFolder(file),
+    fallbackDirectory: () => orgFetcher.readDirectory(),
+  });
   const paradevUsage = createParadevUsage(HOME, createExec());
   const hardware = createHardwareReader({
     home: HOME, exec: createExec(),
@@ -306,7 +318,7 @@ function registerIpc(): void {
     isTrusted,
     smoke: SMOKE,
     config: appConfig,
-    org: () => fetchOrg((url, init) => net.fetch(url, init), BASE.url),
+    org: () => orgFetcher.fetch(),
     optimalMap: SMOKE ? smokeOptimalMap : memory.read,
     revealMemory: memory.reveal,
     usage: createUsageReader({

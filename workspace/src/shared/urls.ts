@@ -6,6 +6,8 @@
 
 /** The FounderOS operator server on this Mac. Set FOUNDEROS_URL for one elsewhere. */
 export const DEFAULT_FOUNDEROS_URL = 'http://127.0.0.1:4100';
+/** The FounderOS 2.0 Go backend on this Mac, used as a fallback when :4100 is not running. */
+export const LOCAL_FOUNDEROS_2_URL = 'http://127.0.0.1:8801';
 export const CONTENT_URL = 'founderos-content://app/';
 
 export type BaseUrl = {
@@ -61,6 +63,14 @@ function parse(url: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/** True only for plain http(s) URLs targeting this machine's loopback interface. */
+export function isLoopbackUrl(raw: string): boolean {
+  const u = parse(raw);
+  if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
 /** Only web and mail links ever reach shell.openExternal. */

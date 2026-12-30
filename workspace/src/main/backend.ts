@@ -15,10 +15,16 @@ export const BACKEND_PATHS = {
   activity: '/api/agents/activity',
 } as const;
 
-export type FetchResponse = { ok: boolean; status: number; json(): Promise<unknown> };
+export type FetchHeaders = { get(name: string): string | null; getSetCookie?(): string[] };
+export type FetchResponse = { ok: boolean; status: number; json(): Promise<unknown>; headers?: FetchHeaders };
 export type Fetcher = (
   url: string,
-  init: { method: 'GET'; signal: AbortSignal; headers: Record<string, string> },
+  init: {
+    method: 'GET' | 'POST';
+    signal: AbortSignal;
+    headers: Record<string, string>;
+    credentials?: 'include' | 'omit';
+  },
 ) => Promise<FetchResponse>;
 
 type Reason = 'unreachable' | 'http' | 'invalid';

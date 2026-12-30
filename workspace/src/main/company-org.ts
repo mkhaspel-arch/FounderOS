@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { optimalLabel, OptimalPathSchema, type OptimalNode, type OptimalWorkspace } from '../shared/optimal-map';
-import { AgentsResponseSchema, DepartmentsResponseSchema } from '../shared/org';
+import { AgentsResponseSchema, DepartmentsResponseSchema, type Agent, type Department } from '../shared/org';
 import { BACKEND_PATHS, getJson, type Fetcher } from './backend';
 import { readHead } from './files/read';
 import { WORKSPACE_ID_RE } from '../shared/ids';
@@ -50,8 +50,13 @@ function safe(value: string) {
   return optimalLabel(value.replace(/^Marketing\/Growth$/i, 'Marketing & Growth').replace(/^brain-store\/$/, 'brain-store'), '');
 }
 
-export async function fetchCompanyOrg(fetcher: Fetcher, baseUrl: string, home: string, repo: string):
-  Promise<{ workspaces: OptimalWorkspace[]; warnings: string[] }> {
+export async function fetchCompanyOrg(
+  fetcher: Fetcher,
+  baseUrl: string,
+  home: string,
+  repo: string,
+  fallbackDirectory?: () => Promise<{ departments: Department[]; agents: Agent[]; tools: Array<{ id: string; name: string }> } | null>,
+): Promise<{ workspaces: OptimalWorkspace[]; warnings: string[] }> {
   const store = path.join(home, 'founderos-agent/brain-store');
   const company = async (file: string) => await text(path.join(home, 'FounderOS', file))
     || (repo && await text(path.join(repo, 'encoded-businesses', file)));
@@ -61,7 +66,7 @@ export async function fetchCompanyOrg(fetcher: Fetcher, baseUrl: string, home: s
   };
   const get = (route: string) => getJson(readOnly, baseUrl + route, 5000).catch(() => null);
   const offersPath = 'FounderOS/OFFERS.md';
-  const [departments, agents, tools, pillars, staff, bots, tasks, catalog, studio, product, primaryOffers] = await Promise.all([
+  let [departments, agents, tools, pillars, staff, bots, tasks, catalog, studio, product, primaryOffers] = await Promise.all([
     get(BACKEND_PATHS.departments).then(data => departmentsSchema.safeParse(data).data?.departments),
     get(BACKEND_PATHS.agents).then(data => agentsSchema.safeParse(data).data?.agents),
     get('/api/tools').then(data => toolsSchema.safeParse(data).data?.tools),
@@ -69,6 +74,14 @@ export async function fetchCompanyOrg(fetcher: Fetcher, baseUrl: string, home: s
     records(store, 'sops', 'sop'), records(store, 'tools', 'tool'),
     company('Studio/company.yaml'), company('FounderOS/company.yaml'), text(path.join(home, 'FounderOS', offersPath)),
   ]);
+  if ((!departments || !agents) && fallbackDirectory) {
+    const dir = await fallbackDirectory().catch(() => null);
+    if (dir) {
+      departments ??= dir.departments;
+      agents ??= dir.agents;
+      tools ??= dir.tools;
+    }
+  }
   const source = primaryOffers ? offersPath : 'encoded-businesses/' + offersPath;
   const offers = primaryOffers || (repo && await text(path.join(repo, source)));
 

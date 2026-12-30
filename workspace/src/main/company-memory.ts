@@ -1,6 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { OptimalMapResult, OptimalWorkspace } from '../shared/optimal-map';
+import type { Agent, Department } from '../shared/org';
 import type { ActionResult } from '../shared/workspace-data';
 import { scanAtlasFiles, type AtlasRoot } from './atlas-files';
 import type { Fetcher } from './backend';
@@ -27,8 +28,9 @@ async function scan(source: AtlasRoot) {
 }
 
 /** Only file metadata and relationships leave the main process. Finder accepts IDs from the last scan. */
-export function createCompanyMemory({ home, repo, baseUrl, fetcher, show }: {
+export function createCompanyMemory({ home, repo, baseUrl, fetcher, show, fallbackDirectory }: {
   home: string; repo: string; baseUrl: string; fetcher: Fetcher; show(path: string): void;
+  fallbackDirectory?: () => Promise<{ departments: Department[]; agents: Agent[]; tools: Array<{ id: string; name: string }> } | null>;
 }) {
   const roots: AtlasRoot[] = [
     { source: 'company', name: 'Company library', root: path.join(home, 'FounderOS') },
@@ -42,7 +44,7 @@ export function createCompanyMemory({ home, repo, baseUrl, fetcher, show }: {
   async function load(): Promise<OptimalMapResult> {
     const [engine, org, files] = await Promise.all([
       fetchOptimalMap(fetcher),
-      fetchCompanyOrg(fetcher, baseUrl, home, repo).catch(() => ({ workspaces: [], warnings: ['Company directory is unavailable.'] })),
+      fetchCompanyOrg(fetcher, baseUrl, home, repo, fallbackDirectory).catch(() => ({ workspaces: [], warnings: ['Company directory is unavailable.'] })),
       Promise.all(roots.map(scan)),
     ]);
     const warnings = [...org.warnings, ...files.flatMap(f => f.warnings)];
