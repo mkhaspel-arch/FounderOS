@@ -28,7 +28,7 @@ export type MockAgentSeed = {
   tools?: [string, string][];
   last_run_ok?: boolean | null;
   /** A stored avatar choice (W05); absent: the default mapping. */
-  avatar?: { character: string; palette: string; accessory: string | null } | null;
+  avatar?: { character: string; palette: string; accessory: string | null; custom_image?: string | null } | null;
 };
 
 export type AgentsMockOptions = {
@@ -456,7 +456,8 @@ export async function agentsMock(page: Page, api: MockApi, opts: MockApiOptions 
       if (!CATALOG.palettes.some((x) => x.key === body.palette)) return fail(r, 400, 'unknown_palette', 'That palette is not in the catalog.');
       const acc = (body.accessory as string | null | undefined) ?? null;
       if (acc && !(c.accessories as string[]).includes(acc)) return fail(r, 400, 'accessory_not_for_character', `${c.name} can't wear that.`);
-      who.avatar = { character: c.key, palette: String(body.palette), accessory: acc };
+      const customImage = typeof body.custom_image === 'string' && body.custom_image.length > 0 ? body.custom_image : null;
+      who.avatar = customImage ? { character: c.key, palette: String(body.palette), accessory: acc, custom_image: customImage } : { character: c.key, palette: String(body.palette), accessory: acc };
       return json(r, avatarOf(who));
     }
     if (seg[0] === 'agents' && seg[1] === 'runs' && seg[2] && method === 'GET') {

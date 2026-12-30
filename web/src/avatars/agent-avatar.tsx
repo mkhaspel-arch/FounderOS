@@ -2,7 +2,8 @@ import * as React from 'react';
 import { Avatar, AvatarStatus } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { resolveAvatar, motionSeed, type AvatarChoice } from './default';
-import { CharacterSvg } from './rig';
+import { CustomAvatarArt, isValidCustomAvatar } from '@/lib/avatar-image';
+import { CharacterSvg, CustomOverlaySvg } from './rig';
 import { deriveState, STATE_LABEL, STILL_POSE, statusDot, type AvatarState, type DeriveInput } from './state';
 import { stateChanged, track } from './budget';
 import { Creature } from '@/creatures/creature';
@@ -23,7 +24,7 @@ const KIT_SIZE: Record<AgentAvatarSize, KitSize> = { xs: 'xs', sm: 'sm', md: 'md
 export type AvatarAgent = {
   id: string;
   name: string;
-  avatar?: { character?: string | null; palette?: string | null; accessory?: string | null; chosen?: boolean; catalog_version?: number } | null;
+  avatar?: { character?: string | null; palette?: string | null; accessory?: string | null; custom_image?: string | null; chosen?: boolean; catalog_version?: number } | null;
   builtin_key?: string | null;
   /** 2.2 B: the creature, when the agent read shape carries it (A-38); else the default rule or the creature route. */
   creature?: Partial<CreatureRef> | null;
@@ -42,13 +43,13 @@ export type AgentAvatarProps = Omit<React.ComponentProps<'span'>, 'children' | '
   /** The agent's name is printed beside it, so the avatar is aria-hidden (§3.2 Accessibility). */
   decorative?: boolean;
   /** Draw this choice instead of the agent's own (the picker's live preview). */
-  choice?: Pick<AvatarChoice, 'character' | 'palette' | 'accessory'>;
+  choice?: Pick<AvatarChoice, 'character' | 'palette' | 'accessory' | 'custom_image'>;
 };
 
 /**
  * The shim (B-48, CR83): with FOS_INSTRUMENT on, every `<AgentAvatar>` is
  * the agent's creature (`<Creature>`), with the 2.1 API kept; with it off,
- * the 2.1 character below. 2.1 states map to K7 (`fromAvatarState`).
+ * the sigil or custom artwork below. 2.1 states map to K7 (`fromAvatarState`).
  */
 export function AgentAvatar(props: AgentAvatarProps) {
   return instrumentOn() ? <CreatureAvatar {...props} /> : <CharacterAvatar {...props} />;
@@ -61,14 +62,15 @@ function CreatureAvatar({ agent, size = 'md', state, derive, decorative, choice:
 }
 
 /**
- * `<AgentAvatar>` (W05 §3.3): the kit Avatar frame with the agent's character
- * as its content and the kit AvatarStatus as its dot. Never initials.
- * data-agent-avatar names the character and data-agent-id the agent;
- * data-state and data-pose carry the state for CSS and tests.
+ * `<AgentAvatar>` (W05 §3.3): the kit Avatar frame with the agent's sigil
+ * (or validated custom artwork) as its content and the kit AvatarStatus as its
+ * dot. Never initials. data-agent-avatar names the sigil and data-agent-id
+ * the agent; data-state and data-pose carry the state for CSS and tests.
  */
 function CharacterAvatar({ agent, size = 'md', state, derive, showStatus, decorative, choice, className, style, ref, ...rest }: AgentAvatarProps) {
   const resolved = resolveAvatar(agent);
   const look = choice ?? resolved;
+  const customImage = isValidCustomAvatar(look.custom_image) ? look.custom_image : null;
   const s: AvatarState = state ?? (derive ? deriveState(derive) : 'idle');
   const kitSize = KIT_SIZE[size];
   const seed = React.useMemo(() => motionSeed(agent.id), [agent.id]);
@@ -100,7 +102,8 @@ function CharacterAvatar({ agent, size = 'md', state, derive, showStatus, decora
       data-agent-avatar={look.character}
       data-agent-id={agent.id}
       data-palette={look.palette}
-      data-accessory={look.accessory ?? undefined}
+      data-accessory={customImage ? undefined : (look.accessory ?? undefined)}
+      data-custom-avatar={customImage ? '' : undefined}
       data-state={s}
       data-pose={STILL_POSE[s]}
       data-chosen={resolved.chosen ? '' : undefined}
@@ -109,7 +112,14 @@ function CharacterAvatar({ agent, size = 'md', state, derive, showStatus, decora
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
       {...rest}
     >
-      <CharacterSvg character={look.character} accessory={look.accessory} small={kitSize === 'xs'} />
+      {customImage ? (
+        <>
+          <CustomAvatarArt src={customImage} className="fav-custom-img" />
+          <CustomOverlaySvg />
+        </>
+      ) : (
+        <CharacterSvg character={look.character} accessory={look.accessory} small={kitSize === 'xs'} />
+      )}
       {showStatus ? <AvatarStatus tone={dot.tone} live={dot.live} aria-hidden /> : null}
     </Avatar>
   );

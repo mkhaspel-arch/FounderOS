@@ -100,6 +100,7 @@ type AgentAvatar struct {
 	Character      string  `json:"character"`
 	Palette        string  `json:"palette"`
 	Accessory      *string `json:"accessory"`
+	CustomImage    *string `json:"custom_image,omitempty"`
 	Chosen         bool    `json:"chosen"`
 	CatalogVersion int     `json:"catalog_version"`
 }

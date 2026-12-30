@@ -7,6 +7,7 @@ import { CONDUCTOR_ID } from '../../shared/org';
 import { ago, timeOfDay } from '../format';
 import { agentProjects, projectTask } from './agent-projects';
 import { buildTeams, isAgentRunning, type Member } from './agent-map';
+import { DesktopAvatarPicker } from './DesktopAvatarPicker';
 import { GlassAgent } from './GlassAgent';
 import { ConductorBubble } from './ConductorBubble';
 import { MemoryView } from './MemoryGraph';
@@ -26,17 +27,24 @@ type Props = {
 };
 
 function Profile({ member, feed, close, moving }: { member: Member; feed: OrgFeed; close(): void; moving: boolean }) {
+  const [editing, setEditing] = useState(false);
   const recent = recentFor(feed.data?.activity ?? [], member.id, 5);
   return <aside aria-label="Agent details" data-orbit-profile
     className="glass-float absolute inset-y-3 end-3 z-10 w-[min(310px,90%)] overflow-y-auto rounded-card p-4 text-cap text-g-muted [--gl-float-face:var(--gl-solid)]">
     <div className="flex items-center gap-2">
-      <GlassAgent id={member.id} size={54} running={member.running} moving={moving} />
+      <GlassAgent id={member.id} size={54} running={member.running} moving={moving} customImage={member.avatar?.custom_image} />
       <div className="min-w-0 flex-1 break-words">
         <h3 className="text-[16px] font-medium text-g-ink">{member.name}</h3>
         {member.role && <p>{member.role}</p>}
       </div>
       <button type="button" autoFocus className={button} onClick={close} aria-label="Close agent details"><X /></button>
     </div>
+    <div className="mt-2 flex items-center gap-1.5">
+      <button type="button" data-customize-avatar="" aria-expanded={editing} className={button} onClick={() => setEditing(v => !v)}>
+        {editing ? 'Done' : 'Customize icon'}
+      </button>
+    </div>
+    {editing && <DesktopAvatarPicker agentId={member.id} agentName={member.name} onDone={() => setEditing(false)} />}
     <div className="mt-3 flex items-center gap-1.5 capitalize">
       <span className="dot" data-tone={member.running ? 'ok' : undefined} />
       {feed.error ? 'Last reported · ' : ''}{member.status === 'active' ? 'Enabled' : member.status} · {member.tier}
@@ -128,6 +136,7 @@ export function AgentViews({ feed, sessions, active, onReveal, warning, chatPane
           onMouseOut={() => setPreview('')}>
           {map ? <Orbit teams={teams} focus={focus} selected={member?.id} studio={view === 'studio'} moving={moving}
             conductorRunning={chatRunning || (!feed.error && !!conductor && isAgentRunning(conductor.status))}
+            conductorAvatar={conductor?.avatar?.custom_image}
             onAsk={chatPanel ? () => { select(null); ask(!asking); } : undefined}
             onFocus={choose} onAgent={id => { ask(false); select(id); }} onMemory={() => { setView('memory'); select(null); }} live={live} onReveal={onReveal} />
           : <div className="h-full overflow-auto px-5 pb-4 text-body">
@@ -136,7 +145,7 @@ export function AgentViews({ feed, sessions, active, onReveal, warning, chatPane
               {t.agents.map(a => <button type="button" key={a.id} data-map-agent={a.id} aria-pressed={a.id === selected} onClick={() => select(a.id)}
                 className="glass-row grid w-full grid-cols-[1.4fr_20px_1.6fr_20px_1.1fr] items-center gap-2 rounded-input px-3 py-2.5 text-start text-cap text-g-muted hover:glass-row-hover focus-visible:glass-focus [&>svg]:size-3.5">
                 <span className="flex min-w-0 items-center gap-2 text-g-ink">
-                  <GlassAgent id={a.id} size={28} running={a.running} moving={moving} selected={a.id === selected} />
+                  <GlassAgent id={a.id} size={28} running={a.running} moving={moving} selected={a.id === selected} customImage={a.avatar?.custom_image} />
                   <span className="truncate">{a.name}</span>
                 </span><ChevronRight /><span className="truncate">{a.role || a.tier}</span><ChevronRight />
                 <span className="truncate">{a.tools.join(' · ') || 'No tool listed'}</span>

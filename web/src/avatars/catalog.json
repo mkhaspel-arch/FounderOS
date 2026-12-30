@@ -8,25 +8,25 @@
     { "key": "cat-11", "name": "Clay", "token": "--g-cat-11" }
   ],
   "accessories": [
-    { "key": "headset", "name": "Headset" },
-    { "key": "glasses", "name": "Glasses" },
-    { "key": "cap", "name": "Cap" },
-    { "key": "scarf", "name": "Scarf" },
-    { "key": "badge", "name": "Badge" }
+    { "key": "headset", "name": "Meridian" },
+    { "key": "glasses", "name": "Reticle" },
+    { "key": "cap", "name": "Crown" },
+    { "key": "scarf", "name": "Aegis" },
+    { "key": "badge", "name": "Seal" }
   ],
   "characters": [
-    { "key": "pip", "name": "Pip", "silhouette": "A round bot with one antenna bead", "accessories": ["headset", "glasses", "cap", "badge"] },
-    { "key": "juno", "name": "Juno", "silhouette": "An owl face with large round eyes and tufts", "accessories": ["glasses", "scarf", "badge"] },
-    { "key": "bolt", "name": "Bolt", "silhouette": "A square bot with a visor band", "accessories": ["headset", "cap", "badge"] },
-    { "key": "fern", "name": "Fern", "silhouette": "A sprout with a two-leaf top", "accessories": ["glasses", "scarf", "badge"] },
-    { "key": "moss", "name": "Moss", "silhouette": "A soft blob that squashes when it breathes", "accessories": ["glasses", "cap", "scarf"] },
-    { "key": "nova", "name": "Nova", "silhouette": "A helmet with a curved glass visor", "accessories": ["headset", "badge"] },
-    { "key": "kit", "name": "Kit", "silhouette": "A bot with pointed ears", "accessories": ["headset", "glasses", "scarf", "badge"] },
-    { "key": "drift", "name": "Drift", "silhouette": "A small cloud with a trailing wisp", "accessories": ["cap", "scarf"] },
-    { "key": "orbit", "name": "Orbit", "silhouette": "A sphere with a tilted ring", "accessories": ["glasses", "headset", "badge"] },
-    { "key": "quill", "name": "Quill", "silhouette": "An ink drop with a feather", "accessories": ["glasses", "scarf", "badge"] },
-    { "key": "ember", "name": "Ember", "silhouette": "A small flame with a rounded base", "accessories": ["glasses", "cap", "scarf"] },
-    { "key": "tock", "name": "Tock", "silhouette": "A round body with a dial face", "accessories": ["headset", "cap", "badge"] }
+    { "key": "pip", "name": "Monad", "silhouette": "Concentric astrolabe circle with inscribed golden triangle and zenith node", "accessories": ["headset", "glasses", "cap", "badge"] },
+    { "key": "juno", "name": "Vesica", "silhouette": "Interlocking vesica piscis arcs inside a faceted diamond frame", "accessories": ["glasses", "scarf", "badge"] },
+    { "key": "bolt", "name": "Tesseract", "silhouette": "Projected hypercube with recessed dark chamber and diagonal struts", "accessories": ["headset", "cap", "badge"] },
+    { "key": "fern", "name": "Seed", "silhouette": "Six-fold Seed of Life rosette inscribed in a hexagonal shield", "accessories": ["glasses", "scarf", "badge"] },
+    { "key": "moss", "name": "Torus", "silhouette": "Nested harmonic torus rings around a faceted diamond core", "accessories": ["glasses", "cap", "scarf"] },
+    { "key": "nova", "name": "Merkaba", "silhouette": "Interlocking star tetrahedron hexagram with dark central aperture", "accessories": ["headset", "badge"] },
+    { "key": "kit", "name": "Prism", "silhouette": "Twin-crested isometric bipyramid crystal with bevel planes", "accessories": ["headset", "glasses", "scarf", "badge"] },
+    { "key": "drift", "name": "Aether", "silhouette": "Triple sacred chevrons and orbital wave arcs inside an open meridian", "accessories": ["cap", "scarf"] },
+    { "key": "orbit", "name": "Astrolabe", "silhouette": "Armillary core encircled by a tilted ecliptic ring and cardinal ticks", "accessories": ["glasses", "headset", "badge"] },
+    { "key": "quill", "name": "Obelisk", "silhouette": "Faceted diamond spearhead with golden crossbeam and ascending spire", "accessories": ["glasses", "scarf", "badge"] },
+    { "key": "ember", "name": "Trigon", "silhouette": "Ascending stepped alchemical fire pyramid with radiant apex", "accessories": ["glasses", "cap", "scarf"] },
+    { "key": "tock", "name": "Chronos", "silhouette": "Twelve-division geometric dodecagon sundial with cardinal needles", "accessories": ["headset", "cap", "badge"] }
   ],
   "builtins": {
     "conductor": { "character": "orbit", "palette": "cat-8" },

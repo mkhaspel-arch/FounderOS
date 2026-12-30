@@ -41,7 +41,7 @@ export type AtlasCanvas = {
 };
 
 export type AtlasCell = { x: number; y: number; w: number; h: number; u0: number; v0: number; u1: number; v1: number };
-export type AtlasLook = Pick<AvatarChoice, 'character' | 'palette' | 'accessory'>;
+export type AtlasLook = Pick<AvatarChoice, 'character' | 'palette' | 'accessory' | 'custom_image'>;
 export type AtlasEntry = { look: string; frames: Record<AtlasState, AtlasCell[]> };
 
 export type Atlas = {
@@ -67,6 +67,7 @@ function readColours(): Record<string, string> {
 }
 
 export function lookKey(l: AtlasLook): string {
+  if (l.custom_image) return `custom.${fnv1a32(l.custom_image).toString(16)}`;
   return `${l.character}.${l.palette}.${l.accessory ?? '-'}`;
 }
 
@@ -103,7 +104,7 @@ function paintCss(look: AtlasLook, c: Record<string, string>): string {
     '.fav-dots,.fav-eyes-closed,.fav-brows,.fav-m-frown,.fav-m-sleep,.fav-m-flat,.fav-hand{visibility:hidden}',
     '.fav-glyph{opacity:0}.fav-m{transform:scale(0)}.fav-m-0{transform:scale(1)}',
     '.fav-m,.fav-eye,.fav-hand-pulse,.fav-sway,.fav-z{transform-box:fill-box;transform-origin:center}',
-    '.fav-orbit{transform-box:view-box;transform-origin:32px 32px}.fav-figure{transform-box:view-box;transform-origin:32px 57px}',
+    '.fav-orbit{transform-box:view-box;transform-origin:32px 32px}.fav-figure{transform-box:view-box;transform-origin:32px 32px}',
   ].join('');
 }
 
@@ -128,6 +129,20 @@ async function rasteriseImg(svg: string, px: number): Promise<CanvasImageSource>
   }
 }
 
+async function rasteriseCustom(dataUrl: string, px: number): Promise<CanvasImageSource> {
+  const img = new Image(px, px);
+  img.src = dataUrl;
+  await img.decode();
+  const cell = new OffscreenCanvas(px, px);
+  const ctx = cell.getContext('2d');
+  if (!ctx) return img;
+  ctx.beginPath();
+  ctx.arc(px / 2, px / 2, px / 2, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(img, 0, 0, px, px);
+  return cell;
+}
+
 /** Plan the layout without drawing: looks, cells and the UV map. */
 export function planAtlas(agents: AvatarAgent[], opts: Pick<AtlasOptions, 'px' | 'frames' | 'reducedMotion'>) {
   const px = opts.px;
@@ -137,7 +152,7 @@ export function planAtlas(agents: AvatarAgent[], opts: Pick<AtlasOptions, 'px' |
   const agentLook = new Map<string, string>();
   for (const a of agents) {
     const r = resolveAvatar(a);
-    const look = { character: r.character, palette: r.palette, accessory: r.accessory };
+    const look: AtlasLook = { character: r.character, palette: r.palette, accessory: r.accessory, custom_image: r.custom_image ?? null };
     const key = lookKey(look);
     looks.set(key, look);
     agentLook.set(a.id, key);
@@ -183,9 +198,15 @@ export async function buildAvatarAtlas(agents: AvatarAgent[], opts: AtlasOptions
   ctx.clearRect(0, 0, plan.width, plan.height);
   let h = fnv1a32(`v${CATALOG_VERSION}:${plan.px}:${plan.width}x${plan.height}:${opts.reducedMotion ? 'still' : 'live'}`);
   for (const c of plan.cells) {
-    const svg = await frameSvg(plan.looks.get(c.look)!, c.state, c.frame, c.n, plan.px, colours, opts.reducedMotion);
-    h = fnv1a32(`${h}:${c.cell.x},${c.cell.y}:${svg}`);
-    ctx.drawImage(await rasterise(svg, plan.px), c.cell.x, c.cell.y, plan.px, plan.px);
+    const look = plan.looks.get(c.look)!;
+    if (look.custom_image && !opts.rasterise) {
+      h = fnv1a32(`${h}:${c.cell.x},${c.cell.y}:${c.look}:${c.state}:${c.frame}`);
+      ctx.drawImage(await rasteriseCustom(look.custom_image, plan.px), c.cell.x, c.cell.y, plan.px, plan.px);
+    } else {
+      const svg = await frameSvg(look, c.state, c.frame, c.n, plan.px, colours, opts.reducedMotion);
+      h = fnv1a32(`${h}:${c.cell.x},${c.cell.y}:${svg}`);
+      ctx.drawImage(await rasterise(svg, plan.px), c.cell.x, c.cell.y, plan.px, plan.px);
+    }
   }
   return {
     bitmap: canvas.transferToImageBitmap(),

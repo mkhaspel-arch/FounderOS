@@ -2115,6 +2115,12 @@ components:
             - string
             - 'null'
           pattern: ^[a-z][a-z0-9-]{1,30}$
+        custom_image:
+          type:
+            - string
+            - 'null'
+          maxLength: 131072
+          description: Optional sanitized square raster data URL (PNG, JPEG or WebP, <= 128 KB).
         chosen:
           type: boolean
         catalog_version:
@@ -2133,6 +2139,12 @@ components:
           type:
             - string
             - 'null'
+        custom_image:
+          type:
+            - string
+            - 'null'
+          maxLength: 131072
+          description: Optional sanitized square raster data URL (PNG, JPEG or WebP, <= 128 KB).
     AgentAvatarCatalog:
       type: object
       required:

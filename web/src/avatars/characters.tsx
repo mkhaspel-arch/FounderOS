@@ -2,282 +2,316 @@ import type * as React from 'react';
 import type { CharacterKey } from './catalog';
 
 /**
- * The twelve characters (W05 §3.1): original FounderOS drawings on a 64 unit
- * box, built from the rig's shared parts (rig.tsx). A character only draws
- * its own silhouette and says where its face and anchors sit; eyes, brows,
- * mouths, accessories, the raised hand, the glyphs and the ground shadow are
- * the rig's. Colours are classes that resolve to kit tokens in avatars.css.
+ * The twelve Obsidian Sacred Geometry medallions (W05 §3.1 upgraded): zero-face
+ * precision emblems on a 64 unit box centered at (32, 32), built from the rig's
+ * shared instrument parts (rig.tsx). Every sigil uses a recessed medallion with
+ * luminous geometric linework and anchors its harmonic core at (32, 32).
  *
- * Paint classes: fav-b body, fav-s shade, fav-l light, fav-f feature,
- * fav-ks / fav-kl a stroke in shade / light.
+ * Paint classes resolve to kit tokens in avatars.css: fav-b body, fav-s shade,
+ * fav-l light, fav-f feature, fav-bs / fav-ks / fav-kl strokes.
  */
 export type Face = {
-  /** Face centre (between the eyes). */
+  /** Medallion harmonic centre. */
   x: number;
   y: number;
-  /** Half the distance between the eyes. */
+  /** Zero for polar vertical alignment (no side-by-side eyes). */
   ex: number;
-  /** Eye radii. */
+  /** Polar node radii. */
   rx: number;
   ry: number;
-  /** Mouth centre below the eye line. */
+  /** Harmonic pulse emitter vertical offset (0 = exact centre). */
   mouthY: number;
-  /** What the features are drawn in: the feature token, or light on a dark visor. */
+  /** Always light on the recessed feature medallion for >= 3:1 contrast in both modes. */
   tone?: 'feature' | 'light';
 };
 
 export type Anchors = {
-  /** Head top centre and half width (cap, headset). */
+  /** Crown and meridian top centre and half width. */
   top: { x: number; y: number; w: number };
-  /** Neck centre and half width (scarf). */
+  /** Aegis collar centre and half width. */
   neck: { x: number; y: number; w: number };
-  /** Badge centre. */
+  /** Seal centre. */
   chest: { x: number; y: number };
-  /** The raised hand (waiting). */
+  /** Approval beacon position (waiting). */
   hand: { x: number; y: number };
 };
 
 export type CharacterDef = {
   key: CharacterKey;
-  /** Drawn behind the body (antennas, ears, the back of a ring). */
+  /** Drawn behind the medallion (spires, outer construction rings, rear orbital arc). */
   back?: React.ReactNode;
   body: React.ReactNode;
-  /** Drawn over the face (the front of a ring). */
+  /** Drawn over the medallion (front orbital arc). */
   front?: React.ReactNode;
   face: Face;
   anchors: Anchors;
-  /** How it breathes: a gentle scale, or a squash (Moss). */
+  /** How it breathes: gentle radial scale, or a refined harmonic pulse (Torus). */
   breathe?: 'scale' | 'squash';
 };
 
-const R = { strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
+const M = { strokeLinecap: 'square', strokeLinejoin: 'miter', fill: 'none' } as const;
+const CORE_FACE: Face = { x: 32, y: 32, ex: 0, rx: 1.8, ry: 1.8, mouthY: 0, tone: 'light' };
+const STD_ANCHORS: Anchors = {
+  top: { x: 32, y: 9.5, w: 14 },
+  neck: { x: 32, y: 53.5, w: 13 },
+  chest: { x: 46, y: 46 },
+  hand: { x: 54, y: 17 },
+};
+
+function Medallion() {
+  return (
+    <>
+      <circle className="fav-f" cx={32} cy={32} r={24.5} />
+      <circle className="fav-bs" cx={32} cy={32} r={24.5} strokeWidth={1.3} fill="none" />
+      <circle className="fav-ks" cx={32} cy={32} r={21.5} strokeWidth={0.65} fill="none" opacity={0.55} />
+    </>
+  );
+}
+
+const TORUS_ANGLES = [0, 30, 60, 90, 120, 150];
+const CLOCK_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 
 export const CHARACTER_DEFS: Record<CharacterKey, CharacterDef> = {
+  // Monad (pip): concentric astrolabe circle with inscribed golden triangle and zenith node.
   pip: {
     key: 'pip',
     back: (
-      <>
-        <path className="fav-ks" d="M32 19 L32 11.5" strokeWidth={2.2} {...R} />
-        <g className="fav-sway">
-          <circle className="fav-l" cx={32} cy={9.5} r={3.3} />
-        </g>
-        <rect className="fav-s" x={11.5} y={31} width={5} height={10} rx={2.5} />
-        <rect className="fav-s" x={47.5} y={31} width={5} height={10} rx={2.5} />
-      </>
+      <g className="fav-sway">
+        <path className="fav-l" d="M32 2.5 L34.8 5.5 L32 8.5 L29.2 5.5 Z" />
+      </g>
     ),
     body: (
       <>
-        <circle className="fav-b" cx={32} cy={36} r={18} />
-        <path className="fav-kl" d="M20 28 Q22 22 28 20" strokeWidth={1.6} {...R} />
+        <Medallion />
+        <circle className="fav-bs" cx={32} cy={32} r={17.5} strokeWidth={1} fill="none" />
+        <path className="fav-kl" d="M32 14.5 L47.2 40.8 L16.8 40.8 Z" strokeWidth={1.15} {...M} />
+        <circle className="fav-ks" cx={32} cy={32} r={8.8} strokeWidth={0.85} fill="none" />
+        <path className="fav-bs" d="M14.5 32 L19.5 32 M44.5 32 L49.5 32" strokeWidth={1} {...M} />
       </>
     ),
-    face: { x: 32, y: 34, ex: 6.5, rx: 2.6, ry: 3.3, mouthY: 7.5 },
-    anchors: { top: { x: 32, y: 19, w: 15 }, neck: { x: 32, y: 51, w: 11 }, chest: { x: 41, y: 45 }, hand: { x: 51, y: 24 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Vesica (juno): interlocking twin vesica piscis rings inside a faceted diamond frame.
   juno: {
     key: 'juno',
-    back: (
-      <>
-        <path className="fav-s" d="M17 23 L14.5 9 L27 17 Z" />
-        <path className="fav-s" d="M47 23 L49.5 9 L37 17 Z" />
-      </>
-    ),
     body: (
       <>
-        <path className="fav-b" d="M15 32 Q15 15 32 15 Q49 15 49 32 L49 40 Q49 55 32 55 Q15 55 15 40 Z" />
-        <ellipse className="fav-l" cx={32} cy={46} rx={10} ry={7.5} />
-        <path className="fav-ks" d="M27 45 L29.5 47.2 L32 45 L34.5 47.2 L37 45" strokeWidth={1.2} {...R} />
-        <circle className="fav-l" cx={25} cy={30} r={7} />
-        <circle className="fav-l" cx={39} cy={30} r={7} />
-        <path className="fav-s" d="M30 34.5 L34 34.5 L32 38.5 Z" />
+        <Medallion />
+        <path className="fav-ks" d="M32 11 L53 32 L32 53 L11 32 Z" strokeWidth={0.95} {...M} />
+        <circle className="fav-bs" cx={25} cy={32} r={11.5} strokeWidth={1.1} fill="none" />
+        <circle className="fav-bs" cx={39} cy={32} r={11.5} strokeWidth={1.1} fill="none" />
+        <path className="fav-kl" d="M32 19 Q38.5 24.5 38.5 32 Q38.5 39.5 32 45 Q25.5 39.5 25.5 32 Q25.5 24.5 32 19 Z" strokeWidth={0.9} fill="none" />
       </>
     ),
-    face: { x: 32, y: 30, ex: 7, rx: 3.1, ry: 3.6, mouthY: 11 },
-    anchors: { top: { x: 32, y: 16, w: 15 }, neck: { x: 32, y: 50, w: 12 }, chest: { x: 42, y: 47 }, hand: { x: 52, y: 28 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Tesseract (bolt): projected hypercube with diagonal projection struts and corner nodes.
   bolt: {
     key: 'bolt',
-    back: (
-      <>
-        <rect className="fav-s" x={22} y={10.5} width={3} height={7} rx={1.5} />
-        <rect className="fav-s" x={39} y={10.5} width={3} height={7} rx={1.5} />
-        <rect className="fav-s" x={10.5} y={29} width={5.5} height={10} rx={2.5} />
-        <rect className="fav-s" x={48} y={29} width={5.5} height={10} rx={2.5} />
-      </>
-    ),
     body: (
       <>
-        <rect className="fav-b" x={15} y={16} width={34} height={36} rx={8} />
-        <rect className="fav-f" x={18} y={23.5} width={28} height={13.5} rx={6.75} />
-        <path className="fav-ks" d="M27 48.5 L37 48.5" strokeWidth={1.4} {...R} />
+        <Medallion />
+        <rect className="fav-bs" x={17} y={17} width={30} height={30} strokeWidth={1.1} fill="none" />
+        <rect className="fav-kl" x={23.5} y={23.5} width={17} height={17} strokeWidth={0.95} fill="none" />
+        <path className="fav-bs" d="M17 17 L23.5 23.5 M47 17 L40.5 23.5 M17 47 L23.5 40.5 M47 47 L40.5 40.5" strokeWidth={0.95} {...M} />
+        <path className="fav-l" d="M17 15.2 L18.8 17 L17 18.8 L15.2 17 Z M47 15.2 L48.8 17 L47 18.8 L45.2 17 Z M17 45.2 L18.8 47 L17 48.8 L15.2 47 Z M47 45.2 L48.8 47 L47 48.8 L45.2 47 Z" />
       </>
     ),
-    face: { x: 32, y: 30.25, ex: 7, rx: 2.4, ry: 3, mouthY: 12.5, tone: 'light' },
-    anchors: { top: { x: 32, y: 16, w: 17 }, neck: { x: 32, y: 52, w: 12 }, chest: { x: 42, y: 46 }, hand: { x: 53, y: 23 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Seed (fern): six-fold Seed of Life rosette inscribed inside a hexagon.
   fern: {
     key: 'fern',
     back: (
-      <>
-        <path className="fav-ks" d="M32 27 Q31 22 32 17.5" strokeWidth={2.2} {...R} />
-        <g className="fav-sway">
-          <path className="fav-l" d="M32 18 Q24 6 13 11 Q20 22 32 18 Z" />
-          <path className="fav-l" d="M32 18 Q40 6 51 11 Q44 22 32 18 Z" />
-          <path className="fav-ks" d="M31 17.5 Q23 12 16 12" strokeWidth={1} {...R} />
-          <path className="fav-ks" d="M33 17.5 Q41 12 48 12" strokeWidth={1} {...R} />
-        </g>
-      </>
+      <g className="fav-sway">
+        <path className="fav-kl" d="M27.5 7 L32 3.2 L36.5 7" strokeWidth={1.15} {...M} />
+      </g>
     ),
     body: (
       <>
-        <path className="fav-b" d="M16 40 Q16 25 32 25 Q48 25 48 40 Q48 55 32 55 Q16 55 16 40 Z" />
-        <ellipse className="fav-l" cx={22.5} cy={44} rx={2.8} ry={1.8} />
-        <ellipse className="fav-l" cx={41.5} cy={44} rx={2.8} ry={1.8} />
+        <Medallion />
+        <path className="fav-ks" d="M32 13 L48.5 22.5 L48.5 41.5 L32 51 L15.5 41.5 L15.5 22.5 Z" strokeWidth={0.95} {...M} />
+        <circle className="fav-bs" cx={32} cy={23.5} r={8.5} strokeWidth={0.85} fill="none" />
+        <circle className="fav-bs" cx={39.4} cy={27.7} r={8.5} strokeWidth={0.85} fill="none" />
+        <circle className="fav-bs" cx={39.4} cy={36.3} r={8.5} strokeWidth={0.85} fill="none" />
+        <circle className="fav-bs" cx={32} cy={40.5} r={8.5} strokeWidth={0.85} fill="none" />
+        <circle className="fav-bs" cx={24.6} cy={36.3} r={8.5} strokeWidth={0.85} fill="none" />
+        <circle className="fav-bs" cx={24.6} cy={27.7} r={8.5} strokeWidth={0.85} fill="none" />
       </>
     ),
-    face: { x: 32, y: 38, ex: 6.5, rx: 2.4, ry: 3, mouthY: 6.5 },
-    anchors: { top: { x: 32, y: 26, w: 14 }, neck: { x: 32, y: 51, w: 11 }, chest: { x: 41, y: 48 }, hand: { x: 51, y: 32 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Torus (moss): nested harmonic phase field ellipses.
   moss: {
     key: 'moss',
     body: (
       <>
-        <path className="fav-b" d="M11 46 Q9 31 20 23 Q32 14 44 23 Q55 31 53 46 Q51 55 32 55 Q13 55 11 46 Z" />
-        <circle className="fav-l" cx={19.5} cy={34} r={2.2} />
-        <circle className="fav-l" cx={45.5} cy={38} r={1.6} />
-        <circle className="fav-l" cx={41.5} cy={26.5} r={1.4} />
+        <Medallion />
+        {TORUS_ANGLES.map((deg) => (
+          <ellipse key={deg} className={deg % 60 === 0 ? 'fav-bs' : 'fav-kl'} cx={32} cy={32} rx={18.5} ry={7.5} transform={`rotate(${deg} 32 32)`} strokeWidth={0.85} fill="none" opacity={deg % 60 === 0 ? 0.95 : 0.6} />
+        ))}
+        <circle className="fav-b" cx={32} cy={32} r={5.2} opacity={0.28} />
       </>
     ),
-    face: { x: 32, y: 38, ex: 7, rx: 2.6, ry: 3.1, mouthY: 7 },
-    anchors: { top: { x: 32, y: 20, w: 14 }, neck: { x: 32, y: 51, w: 14 }, chest: { x: 43, y: 48 }, hand: { x: 53, y: 29 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
     breathe: 'squash',
   },
+
+  // Merkaba (nova): interlocking 6-point star tetrahedron wireframe with central hexagon aperture.
   nova: {
     key: 'nova',
-    back: (
-      <>
-        <rect className="fav-s" x={9.5} y={27.5} width={5.5} height={11} rx={2.75} />
-        <rect className="fav-s" x={49} y={27.5} width={5.5} height={11} rx={2.75} />
-      </>
-    ),
     body: (
       <>
-        <rect className="fav-s" x={20} y={48.5} width={24} height={7} rx={3.5} />
-        <circle className="fav-b" cx={32} cy={32} r={19.5} />
-        <path className="fav-f" d="M17 30 Q17 21 32 21 Q47 21 47 30 L47 36 Q47 45 32 45 Q17 45 17 36 Z" />
-        <path className="fav-kl" d="M21 28 Q22 24.5 26.5 23.5" strokeWidth={1.4} {...R} />
+        <Medallion />
+        <path className="fav-bs" d="M32 11.5 L49.8 42.3 L14.2 42.3 Z" strokeWidth={1.15} {...M} />
+        <path className="fav-kl" d="M32 52.5 L14.2 21.7 L49.8 21.7 Z" strokeWidth={1.15} {...M} />
+        <path className="fav-ks" d="M32 11.5 L32 52.5 M14.2 21.7 L49.8 42.3 M49.8 21.7 L14.2 42.3" strokeWidth={0.65} {...M} opacity={0.65} />
+        <path className="fav-f fav-bs" d="M32 23.5 L39.4 27.8 L39.4 36.2 L32 40.5 L24.6 36.2 L24.6 27.8 Z" strokeWidth={0.95} />
       </>
     ),
-    face: { x: 32, y: 31.5, ex: 6.5, rx: 2.4, ry: 3, mouthY: 7, tone: 'light' },
-    anchors: { top: { x: 32, y: 13, w: 19 }, neck: { x: 32, y: 51, w: 12 }, chest: { x: 40, y: 52 }, hand: { x: 53, y: 21 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Prism (kit): faceted isometric hexagonal bipyramid crystal wireframe.
   kit: {
     key: 'kit',
-    back: (
-      <>
-        <path className="fav-b" d="M17 28 L15 8 L30.5 20 Z" />
-        <path className="fav-b" d="M47 28 L49 8 L33.5 20 Z" />
-        <path className="fav-l" d="M18.5 23.5 L17.5 12.5 L26 19.5 Z" />
-        <path className="fav-l" d="M45.5 23.5 L46.5 12.5 L38 19.5 Z" />
-      </>
-    ),
     body: (
       <>
-        <rect className="fav-b" x={14} y={18} width={36} height={34} rx={14} />
-        <ellipse className="fav-l" cx={32} cy={42} rx={8.5} ry={5.8} />
-        <path className="fav-f" d="M30 38.4 L34 38.4 L32 40.6 Z" />
-        <path className="fav-ks" d="M13 39 L19 40 M13 43 L19 42 M51 39 L45 40 M51 43 L45 42" strokeWidth={1.1} {...R} />
+        <Medallion />
+        <path className="fav-bs" d="M32 11 L48 21 L48 43 L32 53 L16 43 L16 21 Z" strokeWidth={1.15} {...M} />
+        <path className="fav-b" d="M32 11 L48 21 L32 32 L16 21 Z" opacity={0.2} />
+        <path className="fav-kl" d="M32 11 L32 53 M16 21 L32 32 L48 21 M16 43 L32 32 L48 43" strokeWidth={0.9} {...M} />
+        <path className="fav-bs" d="M32 18 L40 32 L32 46 L24 32 Z" strokeWidth={0.95} {...M} />
       </>
     ),
-    face: { x: 32, y: 31.5, ex: 7.5, rx: 2.5, ry: 3.2, mouthY: 11 },
-    anchors: { top: { x: 32, y: 18, w: 16 }, neck: { x: 32, y: 52, w: 12 }, chest: { x: 42, y: 48.5 }, hand: { x: 53, y: 26 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Aether (drift): triple sacred chevrons and opposing meridian waves.
   drift: {
     key: 'drift',
     back: (
       <g className="fav-sway">
-        <path className="fav-kl" d="M16 47 Q11 48 9.5 51" strokeWidth={2.2} {...R} />
-        <path className="fav-kl" d="M22 50.5 Q17 53 13 53" strokeWidth={1.8} {...R} />
+        <path className="fav-ks" d="M10.5 22 A24 24 0 0 0 10.5 42 M53.5 22 A24 24 0 0 1 53.5 42" strokeWidth={1.2} {...M} />
       </g>
     ),
     body: (
       <>
-        <path className="fav-b" d="M17 47 Q9 47 9 40 Q9 32 17.5 32 Q17 21 29 20 Q39 19 42.5 27 Q50 25 53.5 32 Q57.5 39 52.5 45 Q50.5 47 46 47 Z" />
-        <path className="fav-kl" d="M20 30 Q22 24 28 23" strokeWidth={1.5} {...R} />
+        <Medallion />
+        <path className="fav-bs" d="M19 25 L32 14 L45 25" strokeWidth={1.3} {...M} />
+        <path className="fav-kl" d="M17 32 L32 20 L47 32" strokeWidth={1.1} {...M} />
+        <path className="fav-bs" d="M19 39 L32 50 L45 39" strokeWidth={1.3} {...M} />
+        <path className="fav-kl" d="M17 32 L32 44 L47 32" strokeWidth={1.1} {...M} />
       </>
     ),
-    face: { x: 32, y: 36, ex: 6.5, rx: 2.4, ry: 3, mouthY: 6 },
-    anchors: { top: { x: 30, y: 21, w: 13 }, neck: { x: 31, y: 46, w: 13 }, chest: { x: 44, y: 41 }, hand: { x: 54, y: 26 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Astrolabe (orbit): Conductor's armillary sphere with tilted ecliptic ring and cardinal nodes.
   orbit: {
     key: 'orbit',
     back: (
-      <g transform="rotate(-14 32 41)">
-        <ellipse className="fav-kl fav-ring" cx={32} cy={41} rx={25} ry={7} strokeWidth={2.6} fill="none" />
+      <g transform="rotate(-18 32 32)">
+        <ellipse className="fav-kl fav-ring" cx={32} cy={32} rx={29} ry={9.2} strokeWidth={1.6} fill="none" />
+        <path className="fav-l" d="M3 32 L5.5 29.5 L8 32 L5.5 34.5 Z M56 32 L58.5 29.5 L61 32 L58.5 34.5 Z" />
       </g>
     ),
     body: (
       <>
-        <circle className="fav-b" cx={32} cy={33} r={15.5} />
-        <path className="fav-kl" d="M21.5 28 Q23.5 21.5 29.5 20" strokeWidth={1.6} {...R} />
+        <Medallion />
+        <circle className="fav-bs" cx={32} cy={32} r={16.5} strokeWidth={1.1} fill="none" />
+        <ellipse className="fav-kl" cx={32} cy={32} rx={7.5} ry={16.5} strokeWidth={0.9} fill="none" />
+        <ellipse className="fav-ks" cx={32} cy={32} rx={16.5} ry={6.8} strokeWidth={0.85} fill="none" />
       </>
     ),
     front: (
-      <g transform="rotate(-14 32 41)">
-        <path className="fav-kl fav-ring" d="M7 41 A25 7 0 0 0 57 41" strokeWidth={2.6} {...R} />
+      <g transform="rotate(-18 32 32)">
+        <path className="fav-kl fav-ring" d="M3 32 A29 9.2 0 0 0 61 32" strokeWidth={1.6} {...M} />
       </g>
     ),
-    face: { x: 32, y: 31, ex: 6, rx: 2.4, ry: 3, mouthY: 6.5 },
-    anchors: { top: { x: 32, y: 18, w: 14 }, neck: { x: 32, y: 48, w: 10 }, chest: { x: 43.5, y: 24 }, hand: { x: 52, y: 22 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Obelisk (quill): Studio's elongated diamond spearhead with golden crossbeam and ascending spire.
   quill: {
     key: 'quill',
     back: (
       <g className="fav-sway">
-        <path className="fav-l" d="M41 28 Q45 15 52 9 Q52.5 20 45 31 Z" />
-        <path className="fav-ks" d="M42 30 Q46 19 51 11" strokeWidth={1.1} {...R} />
+        <path className="fav-l" d="M32 2 L35.2 6.5 L32 9.2 L28.8 6.5 Z" />
       </g>
     ),
     body: (
       <>
-        <path className="fav-b" d="M32 11 Q39 22 45 32 Q50 41 46 49 Q41 56 32 56 Q23 56 18 49 Q14 41 19 32 Q25 22 32 11 Z" />
-        <path className="fav-kl" d="M22.5 37 Q22.5 31 26.5 27" strokeWidth={1.6} {...R} />
+        <Medallion />
+        <path className="fav-bs" d="M32 10.5 L45 32 L32 53.5 L19 32 Z" strokeWidth={1.2} {...M} />
+        <path className="fav-b" d="M32 10.5 L45 32 L32 53.5 Z" opacity={0.22} />
+        <path className="fav-kl" d="M13 32 L51 32 M32 10.5 L32 53.5" strokeWidth={0.9} {...M} />
+        <path className="fav-bs" d="M22.5 22 L41.5 22 M22.5 42 L41.5 42" strokeWidth={0.95} {...M} />
       </>
     ),
-    face: { x: 32, y: 40, ex: 6, rx: 2.3, ry: 3, mouthY: 6.5 },
-    anchors: { top: { x: 32, y: 26, w: 11 }, neck: { x: 32, y: 52.5, w: 11 }, chest: { x: 40.5, y: 50 }, hand: { x: 51, y: 36 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Trigon (ember): ascending stepped alchemical fire pyramid with nested triads.
   ember: {
     key: 'ember',
+    back: (
+      <g className="fav-sway">
+        <path className="fav-l" d="M32 2.5 L34.8 6 L32 9 L29.2 6 Z" />
+      </g>
+    ),
     body: (
       <>
-        <path className="fav-b" d="M32 8 Q35 16 41 21 Q51 29 50 41 Q49 55 32 55 Q15 55 14 41 Q13 32 20 26 Q21 33 25 34 Q23 21 32 8 Z" />
-        <g className="fav-sway">
-          <path className="fav-l" d="M32 45.5 Q37 48.5 37 51 Q37 54.5 32 54.5 Q27 54.5 27 51 Q27 48.5 32 45.5 Z" />
-        </g>
+        <Medallion />
+        <path className="fav-bs" d="M32 12 L50 45.5 L14 45.5 Z" strokeWidth={1.25} {...M} />
+        <path className="fav-kl" d="M32 18.5 L44.5 41.5 L19.5 41.5 Z" strokeWidth={0.95} {...M} />
+        <path className="fav-bs" d="M20.5 31.5 L43.5 31.5" strokeWidth={1.1} {...M} />
+        <path className="fav-ks" d="M16 49 L48 49" strokeWidth={1.1} {...M} />
       </>
     ),
-    face: { x: 32, y: 36.5, ex: 6.5, rx: 2.4, ry: 3, mouthY: 6 },
-    anchors: { top: { x: 32, y: 23, w: 12 }, neck: { x: 32, y: 51.5, w: 12 }, chest: { x: 42, y: 47 }, hand: { x: 52, y: 30 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
+
+  // Chronos (tock): twelve-division geometric dodecagon sundial with radial needles.
   tock: {
     key: 'tock',
-    back: (
-      <>
-        <circle className="fav-s" cx={20.5} cy={17.5} r={5} />
-        <circle className="fav-s" cx={43.5} cy={17.5} r={5} />
-        <rect className="fav-s" x={30.5} y={12.5} width={3} height={6} rx={1.5} />
-        <path className="fav-ks" d="M23 50 L20 55.5 M41 50 L44 55.5" strokeWidth={2.6} {...R} />
-      </>
-    ),
     body: (
       <>
-        <circle className="fav-b" cx={32} cy={35} r={18} />
-        <circle className="fav-l" cx={32} cy={35} r={13.5} />
-        <path className="fav-ks" d="M32 22.5 L32 24.8 M44.5 35 L42.2 35 M32 47.5 L32 45.2 M19.5 35 L21.8 35" strokeWidth={1.4} {...R} />
+        <Medallion />
+        <circle className="fav-ks" cx={32} cy={32} r={18.5} strokeWidth={0.9} fill="none" />
+        {CLOCK_ANGLES.map((deg) => (
+          <line
+            key={deg}
+            className={deg % 90 === 0 ? 'fav-kl' : 'fav-bs'}
+            x1={32}
+            y1={deg % 90 === 0 ? 11.5 : 14}
+            x2={32}
+            y2={deg % 90 === 0 ? 19.5 : 17.5}
+            transform={`rotate(${deg} 32 32)`}
+            strokeWidth={deg % 90 === 0 ? 1.4 : 0.95}
+            strokeLinecap="square"
+          />
+        ))}
+        <circle className="fav-bs" cx={32} cy={32} r={10.5} strokeWidth={0.9} fill="none" />
+        <path className="fav-kl" d="M32 32 L41 21" strokeWidth={1.3} {...M} />
       </>
     ),
-    face: { x: 32, y: 33, ex: 5.5, rx: 2.2, ry: 2.8, mouthY: 6 },
-    anchors: { top: { x: 32, y: 17, w: 16 }, neck: { x: 32, y: 52, w: 10 }, chest: { x: 44.5, y: 47 }, hand: { x: 52, y: 24 } },
+    face: CORE_FACE,
+    anchors: STD_ANCHORS,
   },
 };

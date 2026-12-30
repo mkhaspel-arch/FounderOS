@@ -62,13 +62,13 @@ func TestAvatarMigration(t *testing.T) {
 	rows.Close()
 	for col, want := range map[string]string{
 		"workspace_id": "uuid:NO", "agent_id": "uuid:NO", "character": "text:NO", "palette": "text:NO", "accessory": "text:YES",
-		"catalog_version": "integer:NO", "chosen_by": "text:NO", "chosen_at": "timestamp with time zone:NO",
+		"custom_image": "text:YES", "catalog_version": "integer:NO", "chosen_by": "text:NO", "chosen_at": "timestamp with time zone:NO",
 	} {
 		if cols[col] != want {
 			t.Errorf("column %s: %q, want %q", col, cols[col], want)
 		}
 	}
-	if len(cols) != 8 {
+	if len(cols) != 9 {
 		t.Errorf("columns %v", cols)
 	}
 	var rls, forced bool
@@ -99,21 +99,22 @@ func TestAvatarMigration(t *testing.T) {
 	// The checks keep values well formed; the catalog is the service's job.
 	tn := e.tenant("avmig")
 	a := e.agent(tn, "Migrated", "Has a row", "")
-	ins := `INSERT INTO fos_agent_avatars (workspace_id, agent_id, "character", palette, accessory, catalog_version, chosen_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	ins := `INSERT INTO fos_agent_avatars (workspace_id, agent_id, "character", palette, accessory, custom_image, catalog_version, chosen_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 	for name, args := range map[string][]any{
-		"bad character":     {"Orbit!", "cat-8", nil, 1, "seed"},
-		"one-letter":        {"o", "cat-8", nil, 1, "seed"},
-		"bad palette":       {"orbit", "red", nil, 1, "seed"},
-		"long palette":      {"orbit", "cat-123", nil, 1, "seed"},
-		"bad accessory":     {"orbit", "cat-8", "Big Hat", 1, "seed"},
-		"version 0":         {"orbit", "cat-8", nil, 0, "seed"},
-		"empty chosen_by":   {"orbit", "cat-8", nil, 1, ""},
-		"null chosen_by":    {"orbit", "cat-8", nil, 1, nil},
+		"bad character":     {"Orbit!", "cat-8", nil, nil, 1, "seed"},
+		"one-letter":        {"o", "cat-8", nil, nil, 1, "seed"},
+		"bad palette":       {"orbit", "red", nil, nil, 1, "seed"},
+		"long palette":      {"orbit", "cat-123", nil, nil, 1, "seed"},
+		"bad accessory":     {"orbit", "cat-8", "Big Hat", nil, 1, "seed"},
+		"bad custom_image":  {"orbit", "cat-8", nil, "data:image/svg+xml;base64,PHN2Zy8+", 1, "seed"},
+		"version 0":         {"orbit", "cat-8", nil, nil, 0, "seed"},
+		"empty chosen_by":   {"orbit", "cat-8", nil, nil, 1, ""},
+		"null chosen_by":    {"orbit", "cat-8", nil, nil, 1, nil},
 		"unknown agent ref": nil,
 	} {
 		var err error
 		if args == nil {
-			_, err = e.pool.Exec(ctx, ins, tn.ws, uuid.New(), "orbit", "cat-8", nil, 1, "seed")
+			_, err = e.pool.Exec(ctx, ins, tn.ws, uuid.New(), "orbit", "cat-8", nil, nil, 1, "seed")
 		} else {
 			_, err = e.pool.Exec(ctx, ins, append([]any{tn.ws, a.ID}, args...)...)
 		}
@@ -121,8 +122,8 @@ func TestAvatarMigration(t *testing.T) {
 			t.Errorf("%s: inserted", name)
 		}
 	}
-	e.exec(ins, tn.ws, a.ID, "orbit", "cat-8", "glasses", 1, "seed")
-	if _, err := e.pool.Exec(ctx, ins, tn.ws, a.ID, "pip", "cat-7", nil, 1, "seed"); err == nil {
+	e.exec(ins, tn.ws, a.ID, "orbit", "cat-8", "glasses", nil, 1, "seed")
+	if _, err := e.pool.Exec(ctx, ins, tn.ws, a.ID, "pip", "cat-7", nil, nil, 1, "seed"); err == nil {
 		t.Error("a second row for the same agent")
 	}
 	// Deleting the agent removes its row.
@@ -696,5 +697,60 @@ func TestAvatarSetInJobScope(t *testing.T) {
 	}
 	if _, _, _, by, _ := e.avatarRow(a.ID); by != tn.manager.ID {
 		t.Errorf("agent scope chooser %q, want the user", by)
+	}
+}
+
+// TestAvatarCustomImageRoutes verifies custom_image persists through PUT,
+// appears on GET /agents and GET /agents/:id, and clears on sigil PUT or DELETE.
+func TestAvatarCustomImageRoutes(t *testing.T) {
+	e := newEnv(t)
+	tn := e.tenant("avcustom")
+	a := e.agent(tn, "Custom", "Has custom art", "")
+	png := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+	r := e.do(http.MethodPut, avatarPath(a.ID), &tn.manager, tn.ws, map[string]any{"character": "orbit", "palette": "cat-8", "custom_image": png})
+	want(t, r, http.StatusOK)
+	got := avatarOf(t, r)
+	if got.CustomImage == nil || *got.CustomImage != png || !got.Chosen {
+		t.Fatalf("PUT custom_image: %+v", got)
+	}
+
+	g := e.do(http.MethodGet, api+"/agents/"+a.ID.String(), &tn.member, tn.ws, nil)
+	want(t, g, http.StatusOK)
+	var ag agents.Agent
+	g.json(t, &ag)
+	if ag.Avatar.CustomImage == nil || *ag.Avatar.CustomImage != png {
+		t.Errorf("GET /agents/:id missing custom_image: %+v", ag.Avatar)
+	}
+
+	ls := e.do(http.MethodGet, api+"/agents", &tn.member, tn.ws, nil)
+	want(t, ls, http.StatusOK)
+	var list struct {
+		Items []agents.AgentSummary `json:"items"`
+	}
+	ls.json(t, &list)
+	found := false
+	for _, it := range list.Items {
+		if it.ID == a.ID {
+			found = it.Avatar.CustomImage != nil && *it.Avatar.CustomImage == png
+		}
+	}
+	if !found {
+		t.Errorf("GET /agents did not include custom_image for %s", a.ID)
+	}
+
+	// Updating without custom_image clears it.
+	r2 := e.do(http.MethodPut, avatarPath(a.ID), &tn.manager, tn.ws, map[string]any{"character": "pip", "palette": "cat-7"})
+	want(t, r2, http.StatusOK)
+	if avatarOf(t, r2).CustomImage != nil {
+		t.Errorf("sigil PUT did not clear custom_image")
+	}
+
+	// Restore and DELETE clears it too.
+	want(t, e.do(http.MethodPut, avatarPath(a.ID), &tn.manager, tn.ws, map[string]any{"character": "orbit", "palette": "cat-8", "custom_image": png}), http.StatusOK)
+	rd := e.do(http.MethodDelete, avatarPath(a.ID), &tn.manager, tn.ws, nil)
+	want(t, rd, http.StatusOK)
+	if avatarOf(t, rd).CustomImage != nil {
+		t.Errorf("DELETE did not clear custom_image")
 	}
 }

@@ -934,6 +934,11 @@ components:
           type:
             - string
             - 'null'
+        custom_image:
+          type:
+            - string
+            - 'null'
+          maxLength: 131072
         chosen:
           type: boolean
         catalog_version:

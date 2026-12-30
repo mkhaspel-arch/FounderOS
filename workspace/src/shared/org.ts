@@ -19,6 +19,13 @@ export const DepartmentSchema = z.object({
   order: z.number().default(0),
 });
 
+export const AgentAvatarSchema = z.object({
+  character: z.string().optional(),
+  palette: z.string().optional(),
+  accessory: z.string().nullable().optional(),
+  custom_image: z.string().nullable().optional(),
+});
+
 // Lenient on the enums (status, tier) so one new value on the mini cannot
 // blank the whole canvas; the card shows whatever was reported.
 export const AgentSchema = z.object({
@@ -33,6 +40,7 @@ export const AgentSchema = z.object({
   tools: z.array(z.string()).default([]),
   parentId: z.string().nullable().default(null),
   instance: z.string().default('builtin'),
+  avatar: AgentAvatarSchema.nullable().optional(),
 });
 
 export const DepartmentsResponseSchema = z.object({ departments: z.array(DepartmentSchema) });

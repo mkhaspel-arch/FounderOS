@@ -1,3 +1,4 @@
+import { isValidCustomAvatar } from '@/lib/avatar-image';
 import { CATALOG, CATALOG_VERSION, CHARACTERS, PALETTES, character, fits, palette, type AccessoryKey, type CharacterKey } from './catalog';
 
 /**
@@ -6,7 +7,7 @@ import { CATALOG, CATALOG_VERSION, CHARACTERS, PALETTES, character, fits, palett
  * (internal/founderos/agents/avatar_default.go), checked against the shared
  * vectors in vectors.json. An agent is never shown as initials.
  */
-export type AvatarChoice = { character: CharacterKey; palette: string; accessory: AccessoryKey | null; chosen: boolean; catalog_version: number };
+export type AvatarChoice = { character: CharacterKey; palette: string; accessory: AccessoryKey | null; custom_image?: string | null; chosen: boolean; catalog_version: number };
 
 /** FNV-1a, 32 bit, over the UTF-8 bytes of the string. */
 export function fnv1a32(s: string): number {
@@ -32,7 +33,7 @@ export function defaultAvatar(agentId: string, builtinKey?: string | null): Avat
   };
 }
 
-type Incoming = { character?: string | null; palette?: string | null; accessory?: string | null; chosen?: boolean; catalog_version?: number } | null | undefined;
+type Incoming = { character?: string | null; palette?: string | null; accessory?: string | null; custom_image?: string | null; chosen?: boolean; catalog_version?: number } | null | undefined;
 
 /**
  * The avatar to draw: the server's, when it names a character and palette
@@ -42,13 +43,15 @@ type Incoming = { character?: string | null; palette?: string | null; accessory?
 export function resolveAvatar(agent: { id: string; avatar?: Incoming; builtin_key?: string | null }): AvatarChoice {
   const a = agent.avatar;
   if (a?.character && a.palette && character(a.character) && palette(a.palette)) {
-    return {
+    const out: AvatarChoice = {
       character: a.character as CharacterKey,
       palette: a.palette,
       accessory: a.accessory && fits(a.character, a.accessory) ? (a.accessory as AccessoryKey) : null,
       chosen: !!a.chosen,
       catalog_version: a.catalog_version ?? CATALOG_VERSION,
     };
+    if (isValidCustomAvatar(a.custom_image)) out.custom_image = a.custom_image;
+    return out;
   }
   return defaultAvatar(agent.id, agent.builtin_key);
 }

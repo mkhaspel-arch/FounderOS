@@ -31,30 +31,30 @@
   "accessories": [
     {
       "key": "headset",
-      "name": "Headset"
+      "name": "Meridian"
     },
     {
       "key": "glasses",
-      "name": "Glasses"
+      "name": "Reticle"
     },
     {
       "key": "cap",
-      "name": "Cap"
+      "name": "Crown"
     },
     {
       "key": "scarf",
-      "name": "Scarf"
+      "name": "Aegis"
     },
     {
       "key": "badge",
-      "name": "Badge"
+      "name": "Seal"
     }
   ],
   "characters": [
     {
       "key": "pip",
-      "name": "Pip",
-      "silhouette": "A round bot with one antenna bead",
+      "name": "Monad",
+      "silhouette": "Concentric astrolabe circle with inscribed golden triangle and zenith node",
       "accessories": [
         "headset",
         "glasses",
@@ -64,8 +64,8 @@
     },
     {
       "key": "juno",
-      "name": "Juno",
-      "silhouette": "An owl face with large round eyes and tufts",
+      "name": "Vesica",
+      "silhouette": "Interlocking vesica piscis arcs inside a faceted diamond frame",
       "accessories": [
         "glasses",
         "scarf",
@@ -74,8 +74,8 @@
     },
     {
       "key": "bolt",
-      "name": "Bolt",
-      "silhouette": "A square bot with a visor band",
+      "name": "Tesseract",
+      "silhouette": "Projected hypercube with recessed dark chamber and diagonal struts",
       "accessories": [
         "headset",
         "cap",
@@ -84,8 +84,8 @@
     },
     {
       "key": "fern",
-      "name": "Fern",
-      "silhouette": "A sprout with a two-leaf top",
+      "name": "Seed",
+      "silhouette": "Six-fold Seed of Life rosette inscribed in a hexagonal shield",
       "accessories": [
         "glasses",
         "scarf",
@@ -94,8 +94,8 @@
     },
     {
       "key": "moss",
-      "name": "Moss",
-      "silhouette": "A soft blob that squashes when it breathes",
+      "name": "Torus",
+      "silhouette": "Nested harmonic torus rings around a faceted diamond core",
       "accessories": [
         "glasses",
         "cap",
@@ -104,8 +104,8 @@
     },
     {
       "key": "nova",
-      "name": "Nova",
-      "silhouette": "A helmet with a curved glass visor",
+      "name": "Merkaba",
+      "silhouette": "Interlocking star tetrahedron hexagram with dark central aperture",
       "accessories": [
         "headset",
         "badge"
@@ -113,8 +113,8 @@
     },
     {
       "key": "kit",
-      "name": "Kit",
-      "silhouette": "A bot with pointed ears",
+      "name": "Prism",
+      "silhouette": "Twin-crested isometric bipyramid crystal with bevel planes",
       "accessories": [
         "headset",
         "glasses",
@@ -124,8 +124,8 @@
     },
     {
       "key": "drift",
-      "name": "Drift",
-      "silhouette": "A small cloud with a trailing wisp",
+      "name": "Aether",
+      "silhouette": "Triple sacred chevrons and orbital wave arcs inside an open meridian",
       "accessories": [
         "cap",
         "scarf"
@@ -133,8 +133,8 @@
     },
     {
       "key": "orbit",
-      "name": "Orbit",
-      "silhouette": "A sphere with a tilted ring",
+      "name": "Astrolabe",
+      "silhouette": "Armillary core encircled by a tilted ecliptic ring and cardinal ticks",
       "accessories": [
         "glasses",
         "headset",
@@ -143,8 +143,8 @@
     },
     {
       "key": "quill",
-      "name": "Quill",
-      "silhouette": "An ink drop with a feather",
+      "name": "Obelisk",
+      "silhouette": "Faceted diamond spearhead with golden crossbeam and ascending spire",
       "accessories": [
         "glasses",
         "scarf",
@@ -153,8 +153,8 @@
     },
     {
       "key": "ember",
-      "name": "Ember",
-      "silhouette": "A small flame with a rounded base",
+      "name": "Trigon",
+      "silhouette": "Ascending stepped alchemical fire pyramid with radiant apex",
       "accessories": [
         "glasses",
         "cap",
@@ -163,8 +163,8 @@
     },
     {
       "key": "tock",
-      "name": "Tock",
-      "silhouette": "A round body with a dial face",
+      "name": "Chronos",
+      "silhouette": "Twelve-division geometric dodecagon sundial with cardinal needles",
       "accessories": [
         "headset",
         "cap",

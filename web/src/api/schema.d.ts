@@ -9087,6 +9087,8 @@ export interface components {
             character: string;
             palette: string;
             accessory: string | null;
+            /** @description Optional sanitized square raster data URL (PNG, JPEG or WebP, <= 128 KB). */
+            custom_image?: string | null;
             chosen: boolean;
             catalog_version: number;
         };
@@ -9094,6 +9096,8 @@ export interface components {
             character: string;
             palette: string;
             accessory?: string | null;
+            /** @description Optional sanitized square raster data URL (PNG, JPEG or WebP, <= 128 KB). */
+            custom_image?: string | null;
         };
         AgentAvatarCatalog: {
             version: number;
@@ -15648,6 +15652,7 @@ export interface components {
             character: string;
             palette: string;
             accessory: string | null;
+            custom_image?: string | null;
             chosen: boolean;
             catalog_version: number;
         };

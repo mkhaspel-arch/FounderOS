@@ -25,7 +25,7 @@ test.describe('a manager', () => {
     const avatar = await openSheet(page);
     await expect(avatar).not.toHaveAttribute('data-chosen', '');
     await page.getByRole('button', { name: "Change Bo's avatar" }).click();
-    const picker = await choose(page, 'Ember', 'Rose', 'Cap');
+    const picker = await choose(page, 'Trigon', 'Rose', 'Crown');
     // The preview shows the pick live and cycles states.
     const preview = picker.getByTestId('avatar-preview').locator('[data-agent-avatar]');
     await expect(preview).toHaveAttribute('data-agent-avatar', 'ember');
@@ -53,10 +53,10 @@ test.describe('a manager', () => {
   test('accessories follow the character', async ({ page }) => {
     await openSheet(page);
     await page.getByRole('button', { name: "Change Bo's avatar" }).click();
-    const picker = await choose(page, 'Pip', 'Teal', 'Glasses');
-    await picker.getByTestId('avatar-characters').getByRole('radio', { name: 'Nova' }).click();
-    // Nova can't wear glasses: the pick drops to None and the chip is gone.
-    await expect(picker.getByTestId('avatar-accessories').getByRole('button', { name: 'Glasses' })).toHaveCount(0);
+    const picker = await choose(page, 'Monad', 'Teal', 'Reticle');
+    await picker.getByTestId('avatar-characters').getByRole('radio', { name: 'Merkaba' }).click();
+    // Merkaba can't wear Reticle: the pick drops to None and the chip is gone.
+    await expect(picker.getByTestId('avatar-accessories').getByRole('button', { name: 'Reticle' })).toHaveCount(0);
     await expect(picker.getByTestId('avatar-preview').locator('[data-agent-avatar]')).not.toHaveAttribute('data-accessory', /./);
   });
 
@@ -65,10 +65,11 @@ test.describe('a manager', () => {
     const original = await avatar.getAttribute('data-agent-avatar');
     await page.getByRole('button', { name: "Change Bo's avatar" }).click();
     await expect(page.getByTestId('avatar-reset')).toBeDisabled();
-    const next = original === 'tock' ? 'Kit' : 'Tock';
+    const next = original === 'tock' ? 'Prism' : 'Chronos';
+    const nextKey = original === 'tock' ? 'kit' : 'tock';
     const picker = await choose(page, next, 'Clay', 'None');
     await picker.getByTestId('avatar-save').click();
-    await expect(avatar).toHaveAttribute('data-agent-avatar', next.toLowerCase());
+    await expect(avatar).toHaveAttribute('data-agent-avatar', nextKey);
     await page.getByRole('button', { name: "Change Bo's avatar" }).click();
     await page.getByTestId('avatar-reset').click();
     await expect(avatar).toHaveAttribute('data-agent-avatar', original!);
@@ -99,8 +100,8 @@ test.describe('a failing save', () => {
     const avatar = await openSheet(page);
     const original = await avatar.getAttribute('data-agent-avatar');
     await page.getByRole('button', { name: "Change Bo's avatar" }).click();
-    const next = original === 'drift' ? 'Moss' : 'Drift';
-    const picker = await choose(page, next, 'Amber', 'Scarf');
+    const next = original === 'drift' ? 'Torus' : 'Aether';
+    const picker = await choose(page, next, 'Amber', 'Aegis');
     await picker.getByTestId('avatar-save').click();
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText("Bo's avatar wasn't saved")).toBeVisible();
     await expect(avatar).toHaveAttribute('data-agent-avatar', original!);

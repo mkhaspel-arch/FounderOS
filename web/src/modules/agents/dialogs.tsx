@@ -116,7 +116,10 @@ export function AgentFormDialog({ open, onOpenChange, agent, onSaved }: { open: 
     try {
       const saved = agent ? await updateAgent(agent.id, body) : await createAgent({ ...body, name: name.trim() });
       if (!agent && avatarPick) {
-        await setAgentAvatar(saved.id, avatarPick).catch((e: unknown) =>
+        const avatarBody = avatarPick.custom_image
+          ? { character: avatarPick.character, palette: avatarPick.palette, accessory: avatarPick.accessory, custom_image: avatarPick.custom_image }
+          : { character: avatarPick.character, palette: avatarPick.palette, accessory: avatarPick.accessory };
+        await setAgentAvatar(saved.id, avatarBody).catch((e: unknown) =>
           toast.error(`${saved.name}'s avatar wasn't saved`, { description: e instanceof Error ? e.message : String(e) }),
         );
       }

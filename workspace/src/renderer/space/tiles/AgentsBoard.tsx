@@ -17,6 +17,7 @@ import { buildOrg, flattenNodes, type Agent, type AgentNode, type Department } f
 import { agentTone, statusLabel } from '../../../shared/status';
 import { ago, hostOf, timeOfDay } from '../../format';
 import { isAgentRunning } from '../agent-map';
+import { DesktopAvatarPicker } from '../DesktopAvatarPicker';
 import { GlassAgent } from '../GlassAgent';
 
 export type OkOrg = Extract<OrgResult, { ok: true }>;
@@ -84,7 +85,7 @@ export function AgentsBoard({ feed, active, moving = active }: { feed: OrgFeed; 
   const state = model ? (error ? 'stale' : 'ok') : error ? 'unreachable' : 'loading';
   const selectedAgent = selected ? (agentsById.get(selected) ?? null) : null;
   const portrait = (agent: Agent, size: number) => <GlassAgent id={agent.id} size={size} selected={selected === agent.id}
-    running={!error && isAgentRunning(agent.status)} moving={moving} />;
+    running={!error && isAgentRunning(agent.status)} moving={moving} customImage={agent.avatar?.custom_image} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col text-body" data-org-state={state} data-agent-total={model?.totalAgents ?? 0}
@@ -185,6 +186,7 @@ export function AgentsBoard({ feed, active, moving = active }: { feed: OrgFeed; 
 
             {selectedAgent ? (
               <AgentDetails
+                key={selectedAgent.id}
                 agent={selectedAgent}
                 portrait={portrait(selectedAgent, 42)}
                 department={selectedAgent.departmentId ? (deptById.get(selectedAgent.departmentId) ?? null) : null}
@@ -275,6 +277,7 @@ function AgentDetails(props: {
   onClose(): void;
 }) {
   const { agent, department, parent, activity, activityError, now } = props;
+  const [editing, setEditing] = useState(false);
   const rows: Array<[string, string]> = [
     ['Status', rosterStatus(agent.status)],
     ['Tier', agent.tier],
@@ -299,6 +302,18 @@ function AgentDetails(props: {
           <X />
         </Button>
       </div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          data-customize-avatar=""
+          aria-expanded={editing}
+          onClick={() => setEditing(v => !v)}
+          className="glass-row glass-transition inline-flex shrink-0 items-center justify-center rounded-pill px-2.5 py-1 text-cap text-g-muted hover:glass-row-hover hover:text-g-ink focus-visible:glass-focus"
+        >
+          {editing ? 'Done' : 'Customize icon'}
+        </button>
+      </div>
+      {editing && <DesktopAvatarPicker agentId={agent.id} agentName={agent.name} onDone={() => setEditing(false)} />}
       <dl className="m-0 grid grid-cols-[84px_minmax(0,1fr)] gap-x-2 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">

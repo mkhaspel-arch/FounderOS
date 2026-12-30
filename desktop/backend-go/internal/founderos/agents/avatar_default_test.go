@@ -230,3 +230,41 @@ func TestDefaultAvatarVectors(t *testing.T) {
 		t.Errorf("vectors cover %d built-ins and %d hashed ids; want both", builtins, hashed)
 	}
 }
+
+// TestAvatarCheckCustomImage: validates base64 raster data URLs, magic bytes,
+// empty-string normalization, and the 128 KB cap without a database.
+func TestAvatarCheckCustomImage(t *testing.T) {
+	png := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	webp := "data:image/webp;base64,UklGRhIAAABXRUJQVlA4TAYAAAAvAAAAAAfQ//73v/+BiOh/AAA="
+	jpeg := "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=="
+	for name, img := range map[string]string{"png": png, "webp": webp, "jpeg": jpeg} {
+		val := img
+		got, err := avatarCat.check(AvatarInput{Character: "pip", Palette: "cat-7", CustomImage: &val})
+		if err != nil {
+			t.Errorf("%s rejected: %v", name, err)
+		}
+		if got.CustomImage == nil || *got.CustomImage != img {
+			t.Errorf("%s changed: %v", name, got.CustomImage)
+		}
+	}
+	empty := ""
+	got, err := avatarCat.check(AvatarInput{Character: "pip", Palette: "cat-7", CustomImage: &empty})
+	if err != nil || got.CustomImage != nil {
+		t.Fatalf("empty string should normalise to nil: %+v (%v)", got, err)
+	}
+	pngAsJpeg := "data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	huge := "data:image/png;base64," + strings.Repeat("A", maxCustomAvatarLen)
+	for name, bad := range map[string]string{
+		"svg":          "data:image/svg+xml;base64,PHN2Zy8+",
+		"http url":     "https://example.com/a.png",
+		"bad base64":   "data:image/png;base64,not!valid",
+		"too short":    "data:image/png;base64,iVBORw==",
+		"magic mismatch": pngAsJpeg,
+		"oversized":    huge,
+	} {
+		val := bad
+		if _, err := avatarCat.check(AvatarInput{Character: "pip", Palette: "cat-7", CustomImage: &val}); err == nil {
+			t.Errorf("%s: accepted invalid custom_image", name)
+		}
+	}
+}

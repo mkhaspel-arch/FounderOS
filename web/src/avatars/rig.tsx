@@ -3,130 +3,152 @@ import type { AccessoryKey, CharacterKey } from './catalog';
 import { CHARACTER_DEFS, type Anchors, type Face } from './characters';
 
 /**
- * The rig (W05 §3.1, §3.2): one SVG per avatar, built from shared parts. Every
- * state's parts are always in the tree; avatars.css shows, hides and moves
- * them from the root's data-state, so a state change is one attribute and an
- * idle avatar costs React nothing. Accessories drop below 32 px (`small`).
+ * The zero-face medallion rig (W05 §3.1, §3.2 upgraded): polar zenith/nadir
+ * harmonic nodes on the vertical axis (no side-by-side eyes), concentric
+ * resonance pulse rings radiating from the exact core (no mouth), corner
+ * error brackets, geometric ornaments, octahedral approval beacon, and
+ * chamfered status glyphs.
  *
- * No colour literals, images or fonts here (tokens.test.ts): paint classes
- * resolve to kit tokens in avatars.css, and the "z" and "!" are paths.
+ * Every state's parts stay in the tree so a state change is one data-state
+ * attribute. Paint classes resolve to kit tokens in avatars.css; zero colour
+ * literals, images or fonts live here (tokens.test.ts).
  */
-const R = { strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
+const M = { strokeLinecap: 'square', strokeLinejoin: 'miter', fill: 'none' } as const;
 
+/** Two polar harmonic nodes at zenith (0, -21.5) and nadir (0, +21.5) on the medallion meridian. */
 function Eyes({ f }: { f: Face }) {
-  const glint = { r: Math.max(0.7, f.rx * 0.34), cx: f.rx * 0.32, cy: -f.ry * 0.38 };
+  const r = f.rx;
+  const g = Math.max(0.65, r * 0.36);
+  const diamond = `M0 ${-r} L${r} 0 L0 ${r} L${-r} 0 Z`;
+  const glint = `M0 ${-g} L${g} 0 L0 ${g} L${-g} 0 Z`;
+  const poles = [-21.5, 21.5];
   return (
     <g className="fav-look">
       <g className="fav-eyes">
-        {[-f.ex, f.ex].map((x) => (
-          <g key={x} transform={`translate(${x} 0)`}>
+        {poles.map((y) => (
+          <g key={y} transform={`translate(0 ${y})`}>
             <g className="fav-eye">
-              <ellipse className="fav-ft" rx={f.rx} ry={f.ry} />
-              <circle className="fav-glint" r={glint.r} cx={glint.cx} cy={glint.cy} />
+              <path className="fav-ft" d={diamond} />
+              <path className="fav-glint" d={glint} />
             </g>
           </g>
         ))}
       </g>
       <g className="fav-eyes-closed">
-        {[-f.ex, f.ex].map((x) => (
-          <path key={x} className="fav-fts" d={`M${x - f.rx - 0.4} 0 Q${x} ${f.ry * 0.9} ${x + f.rx + 0.4} 0`} strokeWidth={1.6} {...R} />
+        {poles.map((y) => (
+          <path key={y} className="fav-fts" d={`M-3.4 ${y} L3.4 ${y}`} strokeWidth={1.3} {...M} />
         ))}
       </g>
     </g>
   );
 }
 
-function Brows({ f }: { f: Face }) {
-  const y = -f.ry - 3;
+/** Sharp corner fracture brackets framing the upper medallion rim (error state). */
+function Brows(_props: { f: Face }) {
   return (
     <g className="fav-brows">
-      <path className="fav-fts" d={`M${-f.ex - 3} ${y + 1.2} L${-f.ex + 2.6} ${y - 1}`} strokeWidth={1.6} {...R} />
-      <path className="fav-fts" d={`M${f.ex - 2.6} ${y - 1} L${f.ex + 3} ${y + 1.2}`} strokeWidth={1.6} {...R} />
+      <path className="fav-fts" d="M-19 -12 L-19 -19 L-12 -19" strokeWidth={1.45} {...M} />
+      <path className="fav-fts" d="M19 -12 L19 -19 L12 -19" strokeWidth={1.45} {...M} />
     </g>
   );
 }
 
-/** Four talking shapes plus the smile, the worried frown and the sleepy "o". */
+/** Concentric harmonic core emitter centered at (0, 0): bindu diamond (idle), 3 expanding rings (talking), fracture X (error), dot (asleep), dash (needs_setup). */
 function Mouth({ f }: { f: Face }) {
   return (
     <g transform={`translate(0 ${f.mouthY})`}>
       <g className="fav-mouth">
-        <path className="fav-m fav-m-0 fav-fts" d="M-3.6 -0.6 Q0 2.6 3.6 -0.6" strokeWidth={1.7} {...R} />
-        <ellipse className="fav-m fav-m-1 fav-ft" rx={2.6} ry={1.4} />
-        <ellipse className="fav-m fav-m-2 fav-ft" rx={3} ry={2.5} />
-        <ellipse className="fav-m fav-m-3 fav-ft" rx={1.7} ry={2.1} />
-        <path className="fav-m-frown fav-fts" d="M-3.2 1.4 Q0 -1.4 3.2 1.4" strokeWidth={1.7} {...R} />
-        <ellipse className="fav-m-sleep fav-ft" rx={1.2} ry={1} />
-        <path className="fav-m-flat fav-fts" d="M-2.4 0.4 L2.4 0.4" strokeWidth={1.6} {...R} />
+        <g className="fav-m fav-m-0">
+          <path className="fav-ft" d="M0 -2.4 L2.4 0 L0 2.4 L-2.4 0 Z" />
+        </g>
+        <g className="fav-m fav-m-1">
+          <circle className="fav-fts" r={3.6} strokeWidth={1.35} fill="none" />
+          <path className="fav-ft" d="M0 -1.3 L1.3 0 L0 1.3 L-1.3 0 Z" />
+        </g>
+        <g className="fav-m fav-m-2">
+          <circle className="fav-fts" r={6.6} strokeWidth={1.3} fill="none" />
+          <circle className="fav-fts" r={2.8} strokeWidth={1.1} fill="none" />
+        </g>
+        <g className="fav-m fav-m-3">
+          <path className="fav-fts" d="M0 -9.6 L6.8 -6.8 L9.6 0 L6.8 6.8 L0 9.6 L-6.8 6.8 L-9.6 0 L-6.8 -6.8 Z" strokeWidth={1.2} {...M} />
+          <circle className="fav-ft" r={1.8} />
+        </g>
+        <path className="fav-m-frown fav-fts" d="M-3.5 -3.5 L3.5 3.5 M3.5 -3.5 L-3.5 3.5" strokeWidth={1.5} {...M} />
+        <circle className="fav-m-sleep fav-ft" r={1.3} />
+        <path className="fav-m-flat fav-fts" d="M-4.2 0 L4.2 0" strokeWidth={1.4} {...M} />
       </g>
     </g>
   );
 }
 
+/** Sacred-geometry ornaments mapped to catalog keys (headset=Meridian, glasses=Reticle, cap=Crown, scarf=Aegis, badge=Seal). */
 function Accessory({ kind, f, a }: { kind: AccessoryKey; f: Face; a: Anchors }) {
   const { top, neck, chest } = a;
   switch (kind) {
     case 'headset': {
-      const mouth = { x: f.x + 5, y: f.y + f.mouthY + 1 };
+      // Meridian: outer astrolabe arc spanning the zenith with twin equatorial node diamonds.
+      const r = 27.5;
       return (
         <g className="fav-acc" data-accessory="headset">
-          <path className="fav-fs" d={`M${top.x - top.w} ${top.y + 10} Q${top.x - top.w} ${top.y - 3} ${top.x} ${top.y - 3} Q${top.x + top.w} ${top.y - 3} ${top.x + top.w} ${top.y + 10}`} strokeWidth={2.2} {...R} />
-          <rect className="fav-f" x={top.x - top.w - 3} y={top.y + 7} width={6} height={10} rx={3} />
-          <rect className="fav-f" x={top.x + top.w - 3} y={top.y + 7} width={6} height={10} rx={3} />
-          <path className="fav-fs" d={`M${top.x + top.w} ${top.y + 15} Q${top.x + top.w - 1} ${mouth.y + 2} ${mouth.x + 2} ${mouth.y}`} strokeWidth={1.4} {...R} />
-          <circle className="fav-f" cx={mouth.x + 1.5} cy={mouth.y} r={1.5} />
+          <path className="fav-bs" d={`M${32 - r} 32 A${r} ${r} 0 0 1 ${32 + r} 32`} strokeWidth={1.4} {...M} />
+          <path className="fav-l" d={`M${32 - r} 28.8 L${32 - r + 2.6} 32 L${32 - r} 35.2 L${32 - r - 2.6} 32 Z`} />
+          <path className="fav-l" d={`M${32 + r} 28.8 L${32 + r + 2.6} 32 L${32 + r} 35.2 L${32 + r - 2.6} 32 Z`} />
+          <path className="fav-bs" d={`M32 ${32 - r - 2.4} L32 ${32 - r + 1.4}`} strokeWidth={1.3} {...M} />
         </g>
       );
     }
     case 'glasses': {
-      const r = Math.max(f.rx, f.ry) + 2.2;
+      // Reticle: central concentric astrolabe sight ring with four crosshair ticks around (32, 32).
+      const r = 13.5;
       return (
         <g className="fav-acc" data-accessory="glasses">
-          <circle className="fav-fs" cx={f.x - f.ex} cy={f.y} r={r} strokeWidth={1.5} fill="none" />
-          <circle className="fav-fs" cx={f.x + f.ex} cy={f.y} r={r} strokeWidth={1.5} fill="none" />
-          <path className="fav-fs" d={`M${f.x - f.ex + r} ${f.y - 0.4} Q${f.x} ${f.y - 2} ${f.x + f.ex - r} ${f.y - 0.4}`} strokeWidth={1.4} {...R} />
+          <circle className="fav-fts" cx={f.x} cy={f.y} r={r} strokeWidth={1.05} fill="none" />
+          <path className="fav-fts" d={`M${f.x} ${f.y - r - 2.5} L${f.x} ${f.y - r + 2} M${f.x} ${f.y + r - 2} L${f.x} ${f.y + r + 2.5} M${f.x - r - 2.5} ${f.y} L${f.x - r + 2} ${f.y} M${f.x + r - 2} ${f.y} L${f.x + r + 2.5} ${f.y}`} strokeWidth={1.1} {...M} />
         </g>
       );
     }
     case 'cap': {
-      const w = top.w * 0.8;
+      // Crown: razor-sharp three-point geometric tri-spire crest above the apex.
+      const w = Math.min(12.5, top.w * 0.88);
+      const y = top.y;
       return (
         <g className="fav-acc" data-accessory="cap">
-          <path className="fav-s" d={`M${top.x - w} ${top.y + 1.5} Q${top.x - w} ${top.y - 8.5} ${top.x} ${top.y - 8.5} Q${top.x + w} ${top.y - 8.5} ${top.x + w} ${top.y + 1.5} Z`} />
-          <path className="fav-s" d={`M${top.x - w * 0.3} ${top.y + 0.5} L${top.x + w * 1.35} ${top.y + 0.5} Q${top.x + w * 1.35} ${top.y + 3.5} ${top.x + w} ${top.y + 3.5} L${top.x - w * 0.3} ${top.y + 3.5} Z`} />
-          <path className="fav-kl" d={`M${top.x - w + 2} ${top.y - 1.5} L${top.x + w - 2} ${top.y - 1.5}`} strokeWidth={1.2} {...R} />
-          <circle className="fav-l" cx={top.x} cy={top.y - 8.5} r={1.6} />
+          <path className="fav-l" d={`M${top.x - w} ${y + 1.5} L${top.x - w * 0.65} ${y - 4.2} L${top.x - w * 0.25} ${y - 0.5} L${top.x} ${y - 7} L${top.x + w * 0.25} ${y - 0.5} L${top.x + w * 0.65} ${y - 4.2} L${top.x + w} ${y + 1.5} Z`} />
+          <path className="fav-ks" d={`M${top.x - w + 1.5} ${y} L${top.x + w - 1.5} ${y}`} strokeWidth={1} {...M} />
         </g>
       );
     }
     case 'scarf': {
-      const tail = neck.x + neck.w * 0.35;
+      // Aegis: winged geometric V-chevron foundation collar beneath the medallion.
+      const w = neck.w + 2.5;
+      const y = neck.y;
       return (
         <g className="fav-acc" data-accessory="scarf">
-          <path className="fav-l" d={`M${tail} ${neck.y + 1} L${tail + 2.5} ${neck.y + 9.5} L${tail + 6.5} ${neck.y + 8} L${tail + 4.5} ${neck.y + 1} Z`} />
-          <rect className="fav-l" x={neck.x - neck.w} y={neck.y - 3} width={neck.w * 2} height={5.6} rx={2.8} />
-          <path className="fav-ks" d={`M${neck.x - neck.w * 0.45} ${neck.y - 2.4} L${neck.x - neck.w * 0.45} ${neck.y + 2} M${neck.x + neck.w * 0.05} ${neck.y - 2.4} L${neck.x + neck.w * 0.05} ${neck.y + 2}`} strokeWidth={1.3} {...R} />
+          <path className="fav-l" d={`M${neck.x - w} ${y - 1.5} L${neck.x} ${y + 4.8} L${neck.x + w} ${y - 1.5} L${neck.x + w - 2.2} ${y - 4.2} L${neck.x} ${y + 1} L${neck.x - w + 2.2} ${y - 4.2} Z`} />
+          <path className="fav-ks" d={`M${neck.x - w * 0.58} ${y - 0.8} L${neck.x} ${y + 2.9} L${neck.x + w * 0.58} ${y - 0.8}`} strokeWidth={1} {...M} />
         </g>
       );
     }
     case 'badge':
+      // Seal: four-point compass star emblem pinned at the lower-right rim.
       return (
         <g className="fav-acc" data-accessory="badge" transform={`translate(${chest.x} ${chest.y})`}>
-          <circle className="fav-l fav-ks" r={3.5} strokeWidth={1} />
-          <path className="fav-fs" d="M-1.6 0 L-0.4 1.2 L1.7 -1.2" strokeWidth={1.1} {...R} />
+          <path className="fav-l fav-ks" d="M0 -4.8 L1.5 -1.5 L4.8 0 L1.5 1.5 L0 4.8 L-1.5 1.5 L-4.8 0 L-1.5 -1.5 Z" strokeWidth={0.9} />
+          <path className="fav-f" d="M0 -1.3 L1.3 0 L0 1.3 L-1.3 0 Z" />
         </g>
       );
   }
 }
 
+/** Octahedral approval beacon (waiting state). */
 function Hand({ a }: { a: Anchors }) {
   const { x, y } = a.hand;
   return (
     <g className="fav-hand">
-      <path className="fav-bs" d={`M${x - 5} ${y + 11} Q${x - 1.5} ${y + 8} ${x} ${y + 3}`} strokeWidth={3.4} {...R} />
+      <path className="fav-ks" d={`M${x - 7} ${y + 9} L${x} ${y + 2}`} strokeWidth={1.4} {...M} />
       <g className="fav-hand-pulse">
-        <ellipse className="fav-b fav-fs" cx={x - 4} cy={y + 1.2} rx={1.7} ry={2.4} strokeWidth={1.1} />
-        <circle className="fav-b fav-fs" cx={x} cy={y} r={4.8} strokeWidth={1.2} />
+        <path className="fav-b fav-fs" d={`M${x} ${y - 5.2} L${x + 5.2} ${y} L${x} ${y + 5.2} L${x - 5.2} ${y} Z`} strokeWidth={1.3} />
+        <path className="fav-f" d={`M${x} ${y - 2} L${x + 2} ${y} L${x} ${y + 2} L${x - 2} ${y} Z`} />
       </g>
     </g>
   );
@@ -137,22 +159,20 @@ function Glyphs() {
   return (
     <g className="fav-glyphs">
       <g className="fav-orbit">
-        <path className="fav-glyph fav-spark" d="M32 1.5 Q32.8 4.7 36 5.5 Q32.8 6.3 32 9.5 Q31.2 6.3 28 5.5 Q31.2 4.7 32 1.5 Z" />
+        <path className="fav-glyph fav-spark" d="M32 1 L33.1 4.4 L36.5 5.5 L33.1 6.6 L32 10 L30.9 6.6 L27.5 5.5 L30.9 4.4 Z" />
       </g>
       <g className="fav-glyph fav-z-wrap" transform="translate(48 15)">
-        <path className="fav-z fav-gs" d="M-2.4 -2.4 L2.4 -2.4 L-2.4 2.4 L2.4 2.4" strokeWidth={1.4} {...R} />
-        <path className="fav-z fav-z-2 fav-gs" d="M4.6 -8.6 L7.8 -8.6 L4.6 -5.4 L7.8 -5.4" strokeWidth={1.2} {...R} />
+        <path className="fav-z fav-gs" d="M-2.4 -2.4 L2.4 -2.4 L-2.4 2.4 L2.4 2.4" strokeWidth={1.4} {...M} />
+        <path className="fav-z fav-z-2 fav-gs" d="M4.6 -8.6 L7.8 -8.6 L4.6 -5.4 L7.8 -5.4" strokeWidth={1.2} {...M} />
       </g>
       <g className="fav-glyph fav-speech" transform="translate(50 11)">
-        <path className="fav-g" d="M-6 -3.5 Q-6 -6.5 -3 -6.5 L5 -6.5 Q8 -6.5 8 -3.5 L8 0 Q8 3 5 3 L0 3 L-3.5 6 L-3 3 Q-6 3 -6 0 Z" />
-        <circle className="fav-gi" cx={-2} cy={-1.8} r={0.9} />
-        <circle className="fav-gi" cx={1} cy={-1.8} r={0.9} />
-        <circle className="fav-gi" cx={4} cy={-1.8} r={0.9} />
+        <path className="fav-g" d="M-4.5 -5.5 L5.5 -5.5 L8 -3 L8 1 L5.5 3.5 L-4.5 3.5 L-7 1 L-7 -3 Z" />
+        <path className="fav-gi" d="M-2.8 -2 L-1.8 -1 L-2.8 0 L-3.8 -1 Z M0.5 -2 L1.5 -1 L0.5 0 L-0.5 -1 Z M3.8 -2 L4.8 -1 L3.8 0 L2.8 -1 Z" />
       </g>
       <g className="fav-glyph fav-alert" transform="translate(51 12)">
-        <circle className="fav-err" r={5} />
-        <path className="fav-gis" d="M0 -2.6 L0 0.6" strokeWidth={1.6} {...R} />
-        <circle className="fav-gi" cy={2.5} r={0.9} />
+        <path className="fav-err" d="M0 -5.6 L5.6 0 L0 5.6 L-5.6 0 Z" />
+        <path className="fav-gis" d="M0 -2.6 L0 0.6" strokeWidth={1.5} {...M} />
+        <path className="fav-gi" d="M0 1.8 L0.9 2.7 L0 3.6 L-0.9 2.7 Z" />
       </g>
     </g>
   );
@@ -161,18 +181,18 @@ function Glyphs() {
 export type CharacterSvgProps = {
   character: CharacterKey;
   accessory?: AccessoryKey | null;
-  /** Below 32 px: no accessory (§3.1). */
+  /** Below 32 px: no ornament (§3.1). */
   small?: boolean;
 };
 
-/** The character's SVG. Memoised: it only changes with the character or accessory, never with state. */
+/** The medallion SVG. Memoised: it only changes with the sigil or ornament, never with state. */
 export const CharacterSvg = React.memo(function CharacterSvg({ character, accessory, small }: CharacterSvgProps) {
   const d = CHARACTER_DEFS[character];
   const f = d.face;
   return (
     <svg className="fav-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false" data-face-tone={f.tone ?? 'feature'}>
       <circle className="fav-dots" cx={32} cy={32} r={29.5} strokeWidth={1.4} fill="none" strokeDasharray="1.4 3.6" strokeLinecap="round" />
-      <ellipse className="fav-shadow" cx={32} cy={57.5} rx={14} ry={2.4} />
+      <ellipse className="fav-shadow" cx={32} cy={58.5} rx={12} ry={1.8} />
       <g className="fav-figure">
         <g className="fav-bob">
           {d.back}
@@ -189,6 +209,17 @@ export const CharacterSvg = React.memo(function CharacterSvg({ character, access
           <Hand a={d.anchors} />
         </g>
       </g>
+      <Glyphs />
+    </svg>
+  );
+});
+
+/** Lightweight state overlay for custom uploaded artwork and gallery emblems: dotted ring + approval beacon + glyphs only. */
+export const CustomOverlaySvg = React.memo(function CustomOverlaySvg() {
+  return (
+    <svg className="fav-svg fav-custom-overlay" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <circle className="fav-dots" cx={32} cy={32} r={29.5} strokeWidth={1.4} fill="none" strokeDasharray="1.4 3.6" strokeLinecap="round" />
+      <Hand a={{ top: { x: 32, y: 9.5, w: 14 }, neck: { x: 32, y: 53.5, w: 13 }, chest: { x: 46, y: 46 }, hand: { x: 54, y: 17 } }} />
       <Glyphs />
     </svg>
   );

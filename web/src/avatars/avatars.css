@@ -93,11 +93,13 @@
 .fav[data-state='waiting'] .fav-m-3 { transform: scale(1); }
 
 .fav[data-state='needs_setup'] .fav-figure { opacity: 0.5; }
+.fav[data-state='needs_setup'] .fav-custom-img { opacity: 0.5; }
 .fav[data-state='needs_setup'] .fav-dots,
 .fav[data-state='needs_setup'] .fav-m-flat { visibility: visible; }
 .fav[data-state='needs_setup'] .fav-m-0 { transform: scale(0); }
 
 .fav[data-state='archived'] .fav-svg { filter: grayscale(1); }
+.fav[data-state='archived'] .fav-custom-img { filter: grayscale(1); opacity: 0.6; }
 .fav[data-state='archived'] .fav-figure { opacity: 0.6; }
 
 /* Working: eyes look down and aside, crossing over on the kit spring. */
@@ -122,7 +124,7 @@
 }
 .fav .fav-figure {
   transform-box: view-box;
-  transform-origin: 32px 57px;
+  transform-origin: 32px 32px;
 }
 .fav .fav-z {
   transform-box: fill-box;
@@ -136,7 +138,7 @@
 }
 @keyframes fav-squash {
   from { transform: scale(1, 1); }
-  to { transform: scale(1.04, 0.955); }
+  to { transform: scale(1.03, 0.975); }
 }
 @keyframes fav-blink {
   0%, 93%, 100% { transform: scaleY(1); }
@@ -160,7 +162,7 @@
 }
 @keyframes fav-pulse {
   0%, 100% { transform: scale(1) rotate(0deg); }
-  50% { transform: scale(1.14) rotate(-8deg); }
+  50% { transform: scale(1.12) rotate(45deg); }
 }
 @keyframes fav-z {
   0% { transform: translate(0, 0); opacity: 0; }

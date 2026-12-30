@@ -15,18 +15,19 @@ import (
 type storedAvatar struct {
 	character, palette string
 	accessory          *string
+	customImage        *string
 	version            int
 }
 
 func (r storedAvatar) avatar() AgentAvatar {
-	return AgentAvatar{Character: r.character, Palette: r.palette, Accessory: r.accessory, Chosen: true, CatalogVersion: r.version}
+	return AgentAvatar{Character: r.character, Palette: r.palette, Accessory: r.accessory, CustomImage: r.customImage, Chosen: true, CatalogVersion: r.version}
 }
 
 // getAvatarRow is the agent's stored choice, or nil when nobody chose.
 func getAvatarRow(ctx context.Context, tx pgx.Tx, agentID uuid.UUID) (*storedAvatar, error) {
 	var r storedAvatar
-	err := tx.QueryRow(ctx, `SELECT "character", palette, accessory, catalog_version FROM fos_agent_avatars WHERE agent_id = $1`, agentID).
-		Scan(&r.character, &r.palette, &r.accessory, &r.version)
+	err := tx.QueryRow(ctx, `SELECT "character", palette, accessory, custom_image, catalog_version FROM fos_agent_avatars WHERE agent_id = $1`, agentID).
+		Scan(&r.character, &r.palette, &r.accessory, &r.customImage, &r.version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -38,7 +39,7 @@ func getAvatarRow(ctx context.Context, tx pgx.Tx, agentID uuid.UUID) (*storedAva
 
 // avatarRows is every stored choice in the workspace, by agent.
 func avatarRows(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]storedAvatar, error) {
-	rows, err := tx.Query(ctx, `SELECT agent_id, "character", palette, accessory, catalog_version FROM fos_agent_avatars`)
+	rows, err := tx.Query(ctx, `SELECT agent_id, "character", palette, accessory, custom_image, catalog_version FROM fos_agent_avatars`)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func avatarRows(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]storedAvatar, err
 	for rows.Next() {
 		var id uuid.UUID
 		var r storedAvatar
-		if err := rows.Scan(&id, &r.character, &r.palette, &r.accessory, &r.version); err != nil {
+		if err := rows.Scan(&id, &r.character, &r.palette, &r.accessory, &r.customImage, &r.version); err != nil {
 			return nil, err
 		}
 		out[id] = r
@@ -59,14 +60,14 @@ func avatarRows(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]storedAvatar, err
 func upsertAvatarRow(ctx context.Context, tx pgx.Tx, ws, agentID uuid.UUID, in AvatarInput, version int, by string) (storedAvatar, error) {
 	var r storedAvatar
 	err := tx.QueryRow(ctx, `
-		INSERT INTO fos_agent_avatars (workspace_id, agent_id, "character", palette, accessory, catalog_version, chosen_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO fos_agent_avatars (workspace_id, agent_id, "character", palette, accessory, custom_image, catalog_version, chosen_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (agent_id) DO UPDATE SET "character" = EXCLUDED."character", palette = EXCLUDED.palette,
-			accessory = EXCLUDED.accessory, catalog_version = EXCLUDED.catalog_version,
+			accessory = EXCLUDED.accessory, custom_image = EXCLUDED.custom_image, catalog_version = EXCLUDED.catalog_version,
 			chosen_by = EXCLUDED.chosen_by, chosen_at = now()
-		RETURNING "character", palette, accessory, catalog_version`,
-		ws, agentID, in.Character, in.Palette, in.Accessory, version, by).
-		Scan(&r.character, &r.palette, &r.accessory, &r.version)
+		RETURNING "character", palette, accessory, custom_image, catalog_version`,
+		ws, agentID, in.Character, in.Palette, in.Accessory, in.CustomImage, version, by).
+		Scan(&r.character, &r.palette, &r.accessory, &r.customImage, &r.version)
 	return r, err
 }
 

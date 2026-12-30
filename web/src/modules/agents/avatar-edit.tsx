@@ -38,7 +38,12 @@ export function useAvatarSave(agent: { id: string; name: string; builtin_key?: s
     },
     [qc, agent.id, agent.name],
   );
-  const save = (p: AvatarPick) => run({ ...p, chosen: true, catalog_version: 1 }, () => setAgentAvatar(agent.id, p));
+  const save = (p: AvatarPick) => {
+    const body = p.custom_image
+      ? { character: p.character, palette: p.palette, accessory: p.accessory, custom_image: p.custom_image }
+      : { character: p.character, palette: p.palette, accessory: p.accessory };
+    return run({ ...body, chosen: true, catalog_version: 1 }, () => setAgentAvatar(agent.id, body));
+  };
   const reset = () => {
     const d = defaultAvatar(agent.id, agent.builtin_key);
     return run(d, () => resetAgentAvatar(agent.id));

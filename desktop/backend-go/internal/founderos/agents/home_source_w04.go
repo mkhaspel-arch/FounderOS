@@ -21,7 +21,7 @@ type homeAgents struct{ d *platform.Deps }
 func HomeAgents(d *platform.Deps) contract.AgentsLive { return homeAgents{d: d} }
 
 func homeAvatar(a AgentAvatar) contract.AgentAvatar {
-	return contract.AgentAvatar{Character: a.Character, Palette: a.Palette, Accessory: a.Accessory, Chosen: a.Chosen, CatalogVersion: a.CatalogVersion}
+	return contract.AgentAvatar{Character: a.Character, Palette: a.Palette, Accessory: a.Accessory, CustomImage: a.CustomImage, Chosen: a.Chosen, CatalogVersion: a.CatalogVersion}
 }
 
 func homeAgentHref(id uuid.UUID) string { return "/agents?agent=" + id.String() }

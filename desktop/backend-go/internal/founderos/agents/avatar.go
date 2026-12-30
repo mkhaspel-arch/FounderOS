@@ -1,7 +1,9 @@
 package agents
 
 import (
+	"bytes"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
@@ -23,15 +25,17 @@ type AgentAvatar struct {
 	Character      string  `json:"character"`
 	Palette        string  `json:"palette"`
 	Accessory      *string `json:"accessory"`
+	CustomImage    *string `json:"custom_image,omitempty"`
 	Chosen         bool    `json:"chosen"`
 	CatalogVersion int     `json:"catalog_version"`
 }
 
 // AvatarInput is PUT /agents/:id/avatar.
 type AvatarInput struct {
-	Character string  `json:"character"`
-	Palette   string  `json:"palette"`
-	Accessory *string `json:"accessory"`
+	Character   string  `json:"character"`
+	Palette     string  `json:"palette"`
+	Accessory   *string `json:"accessory"`
+	CustomImage *string `json:"custom_image,omitempty"`
 }
 
 // AvatarCatalog is GET /agents/avatars/catalog.
@@ -191,9 +195,44 @@ func (c *avatarCatalog) defaultFor(agentID, builtinKey string) AgentAvatar {
 	}
 }
 
+const maxCustomAvatarLen = 131072
+
+var customAvatarPattern = regexp.MustCompile(`^data:image/(png|webp|jpeg);base64,([A-Za-z0-9+/]+={0,2})$`)
+
+func validateCustomImage(raw string) error {
+	if len(raw) > maxCustomAvatarLen {
+		return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+	}
+	m := customAvatarPattern.FindStringSubmatch(raw)
+	if m == nil {
+		return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(m[2])
+	if err != nil || len(decoded) < 12 {
+		return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+	}
+	switch m[1] {
+	case "png":
+		if !bytes.HasPrefix(decoded, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
+			return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+		}
+	case "jpeg":
+		if !bytes.HasPrefix(decoded, []byte{0xff, 0xd8, 0xff}) {
+			return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+		}
+	case "webp":
+		if !bytes.HasPrefix(decoded, []byte("RIFF")) || !bytes.Equal(decoded[8:12], []byte("WEBP")) {
+			return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+		}
+	default:
+		return platform.BadRequest("invalid_custom_image", "Upload a PNG, JPEG or WebP image up to 128 KB.")
+	}
+	return nil
+}
+
 // check validates a choice against the catalog: 400 unknown_character,
-// unknown_palette or accessory_not_for_character. It returns the choice with
-// an empty accessory normalised to none.
+// unknown_palette, accessory_not_for_character or invalid_custom_image. It
+// returns the choice with empty accessory or custom_image normalised to none.
 func (c *avatarCatalog) check(in AvatarInput) (AvatarInput, error) {
 	fits, ok := c.characters[in.Character]
 	if !ok {
@@ -207,6 +246,14 @@ func (c *avatarCatalog) check(in AvatarInput) (AvatarInput, error) {
 	}
 	if in.Accessory != nil && !fits[*in.Accessory] {
 		return in, platform.BadRequest("accessory_not_for_character", fmt.Sprintf("That accessory doesn't fit %s.", in.Character))
+	}
+	if in.CustomImage != nil && *in.CustomImage == "" {
+		in.CustomImage = nil
+	}
+	if in.CustomImage != nil {
+		if err := validateCustomImage(*in.CustomImage); err != nil {
+			return in, err
+		}
 	}
 	return in, nil
 }

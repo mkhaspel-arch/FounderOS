@@ -63,4 +63,27 @@ describe('avatar render', () => {
     expect(root.getAttribute('aria-hidden')).toBe('true');
     expect(root.getAttribute('role')).toBeNull();
   });
+
+  it('renders custom artwork with the state overlay and falls back to the sigil if invalid', () => {
+    const valid = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const { container, unmount } = render(
+      <AgentAvatar agent={{ id: 'a', name: 'Ada', avatar: { character: 'orbit', palette: 'cat-8', accessory: 'glasses', custom_image: valid, chosen: true, catalog_version: 1 } }} state="working" />,
+    );
+    const root = container.querySelector('[data-agent-avatar]')!;
+    expect(root.hasAttribute('data-custom-avatar')).toBe(true);
+    expect(root.hasAttribute('data-accessory')).toBe(false);
+    expect(root.querySelector('[data-slot="avatar-image"]')?.getAttribute('src')).toBe(valid);
+    expect(root.querySelector('svg.fav-custom-overlay')).not.toBeNull();
+    expect(root.querySelector('[data-slot="avatar-fallback"]')).toBeNull();
+    unmount();
+
+    const bad = render(
+      <AgentAvatar agent={{ id: 'a', name: 'Ada', avatar: { character: 'orbit', palette: 'cat-8', accessory: 'glasses', custom_image: 'data:image/svg+xml;base64,PHN2Zy8+', chosen: true, catalog_version: 1 } }} />,
+    );
+    const fallbackRoot = bad.container.querySelector('[data-agent-avatar]')!;
+    expect(fallbackRoot.hasAttribute('data-custom-avatar')).toBe(false);
+    expect(fallbackRoot.querySelector('[data-slot="avatar-image"]')).toBeNull();
+    expect(fallbackRoot.querySelector('svg.fav-custom-overlay')).toBeNull();
+    expect(fallbackRoot.querySelector('svg.fav-svg')).not.toBeNull();
+  });
 });
