@@ -1,0 +1,19 @@
+{
+  "name": "voice-stt",
+  "displayName": "Voice STT",
+  "version": "1.0.0",
+  "description": "Local and cloud speech-to-text MCP server supporting Orca transcribe-cpp GGUF models, FounderOS whisper.cpp, FounderOS API, and OpenAI-compatible transcription endpoints.",
+  "author": {
+    "name": "FounderOS"
+  },
+  "keywords": [
+    "voice",
+    "stt",
+    "speech-to-text",
+    "transcription",
+    "whisper",
+    "parakeet",
+    "orca",
+    "founderos"
+  ]
+}

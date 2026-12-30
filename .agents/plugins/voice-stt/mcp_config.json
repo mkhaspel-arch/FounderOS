@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "voice-stt": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/server.mjs"
+      ]
+    }
+  }
+}

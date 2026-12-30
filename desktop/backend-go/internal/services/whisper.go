@@ -41,12 +41,23 @@ func NewWhisperService() *WhisperService {
 	}
 }
 
-// findWhisperBinary looks for whisper binary in common locations
+// findWhisperBinary looks for whisper binary via WHISPER_CLI_PATH then common locations
 func findWhisperBinary() string {
+	if envPath := strings.TrimSpace(os.Getenv("WHISPER_CLI_PATH")); envPath != "" {
+		if resolved, err := exec.LookPath(envPath); err == nil {
+			return resolved
+		}
+		if info, err := os.Stat(envPath); err == nil && !info.IsDir() {
+			return envPath
+		}
+	}
+
+	homeDir := os.Getenv("HOME")
 	// Check common paths - whisper-cli is the homebrew binary name
 	paths := []string{
 		"/opt/homebrew/bin/whisper-cli",
 		"/usr/local/bin/whisper-cli",
+		"/usr/bin/whisper-cli",
 		"whisper-cli", // In PATH
 		"/usr/local/bin/whisper",
 		"/opt/homebrew/bin/whisper",
@@ -58,8 +69,10 @@ func findWhisperBinary() string {
 	whisperCppPaths := []string{
 		"/usr/local/bin/whisper-cpp",
 		"/opt/homebrew/bin/whisper-cpp",
-		filepath.Join(os.Getenv("HOME"), ".local/bin/whisper"),
-		filepath.Join(os.Getenv("HOME"), "whisper.cpp/main"),
+		filepath.Join(homeDir, ".local/bin/whisper-cli"),
+		filepath.Join(homeDir, ".local/bin/whisper"),
+		filepath.Join(homeDir, "whisper.cpp/build/bin/whisper-cli"),
+		filepath.Join(homeDir, "whisper.cpp/main"),
 	}
 	paths = append(paths, whisperCppPaths...)
 
@@ -68,7 +81,7 @@ func findWhisperBinary() string {
 			return p
 		}
 		// Check if file exists directly
-		if _, err := os.Stat(p); err == nil {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
@@ -76,24 +89,33 @@ func findWhisperBinary() string {
 	return ""
 }
 
-// findWhisperModel looks for whisper model in common locations
+// findWhisperModel looks for whisper model via WHISPER_MODEL_PATH then common locations
 func findWhisperModel() string {
+	if envModel := strings.TrimSpace(os.Getenv("WHISPER_MODEL_PATH")); envModel != "" {
+		if info, err := os.Stat(envModel); err == nil && !info.IsDir() {
+			return envModel
+		}
+	}
+
 	// Check common model locations
 	homeDir := os.Getenv("HOME")
 	modelPaths := []string{
 		filepath.Join(homeDir, "Library/Application Support/com.osvoice.desktop/transcription-models/ggml-tiny.bin"),
 		filepath.Join(homeDir, "Library/Application Support/com.osvoice.desktop/transcription-models/ggml-base.bin"),
 		filepath.Join(homeDir, "Library/Application Support/com.osvoice.desktop/transcription-models/ggml-large-v3-turbo.bin"),
-		filepath.Join(homeDir, ".cache/whisper/ggml-base.bin"),
-		filepath.Join(homeDir, ".cache/whisper/ggml-small.bin"),
+		filepath.Join(homeDir, ".cache/whisper/ggml-large-v3-turbo.bin"),
 		filepath.Join(homeDir, ".cache/whisper/ggml-medium.bin"),
+		filepath.Join(homeDir, ".cache/whisper/ggml-small.bin"),
+		filepath.Join(homeDir, ".cache/whisper/ggml-base.en.bin"),
+		filepath.Join(homeDir, ".cache/whisper/ggml-base.bin"),
+		filepath.Join(homeDir, ".cache/whisper/ggml-tiny.bin"),
 		filepath.Join(homeDir, "whisper.cpp/models/ggml-base.en.bin"),
 		filepath.Join(homeDir, "whisper.cpp/models/ggml-base.bin"),
 		"/usr/local/share/whisper/ggml-base.bin",
 	}
 
 	for _, p := range modelPaths {
-		if _, err := os.Stat(p); err == nil {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
