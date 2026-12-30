@@ -156,8 +156,16 @@ func (s *Service) requireLive(ctx context.Context) (string, error) {
 	return key, nil
 }
 
+func normalizeSDP(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(trimmed, "\r\n", "\n"), "\n", "\r\n") + "\r\n"
+}
+
 func validateOfferSDP(raw string) (string, error) {
-	sdp := strings.TrimSpace(raw)
+	sdp := normalizeSDP(raw)
 	if sdp == "" {
 		return "", platform.BadRequest("invalid_offer_sdp", "offer_sdp is required.")
 	}
@@ -306,9 +314,9 @@ func (s *Service) exchangeSDP(ctx context.Context, key, interactionID, offerSDP 
 	if err := s.postJSON(ctx, key, url, map[string]string{"offer_sdp": offerSDP}, &resp); err != nil {
 		return "", err
 	}
-	answer := strings.TrimSpace(resp.AnswerSDP)
+	answer := normalizeSDP(resp.AnswerSDP)
 	if answer == "" {
-		answer = strings.TrimSpace(resp.AnswerAlt)
+		answer = normalizeSDP(resp.AnswerAlt)
 	}
 	if answer == "" {
 		return "", &platform.Error{

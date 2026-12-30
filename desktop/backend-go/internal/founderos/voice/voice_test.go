@@ -122,7 +122,7 @@ func TestCreateAndReconnectSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
-	if out.InteractionID != "int_test_123" || out.AnswerSDP != "v=0\r\nanswer" || out.Voice != "Kore" || out.Model != voice.DuplexModel {
+	if out.InteractionID != "int_test_123" || out.AnswerSDP != "v=0\r\nanswer\r\n" || out.Voice != "Kore" || out.Model != voice.DuplexModel {
 		t.Fatalf("unexpected response: %+v", out)
 	}
 	if gotKey != "secret-gemini-key" {
@@ -143,7 +143,7 @@ func TestCreateAndReconnectSession(t *testing.T) {
 	if !ok || len(tools) != 6 {
 		t.Fatalf("expected 6 declared voice tools, got %#v", gotCreate["tools"])
 	}
-	if gotOffer != "v=0\r\noffer" {
+	if gotOffer != "v=0\r\noffer\r\n" {
 		t.Fatalf("unexpected offer_sdp sent to :webrtc: %q", gotOffer)
 	}
 
@@ -151,7 +151,7 @@ func TestCreateAndReconnectSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReconnectSession failed: %v", err)
 	}
-	if re.InteractionID != "int_test_123" || gotOffer != "v=0\r\nre-offer" {
+	if re.InteractionID != "int_test_123" || gotOffer != "v=0\r\nre-offer\r\n" {
 		t.Fatalf("unexpected reconnect response: %+v", re)
 	}
 	if createCalls.Load() != 1 || webrtcCalls.Load() != 2 {
@@ -209,5 +209,74 @@ func TestExecuteToolRejectsUnknown(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "Unknown voice tool") {
 		t.Fatalf("expected unknown_voice_tool error, got %v", err)
+	}
+}
+
+func TestSDPNormalizationPreservesTrailingCRLF(t *testing.T) {
+	cases := []struct {
+		name      string
+		offerIn   string
+		offerWant string
+		answerIn  string
+		ansWant   string
+	}{
+		{
+			name:      "crlf terminated offer and answer",
+			offerIn:   "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n",
+			offerWant: "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n",
+			answerIn:  "v=0\r\ns=-\r\n",
+			ansWant:   "v=0\r\ns=-\r\n",
+		},
+		{
+			name:      "lf only offer and answer normalized to crlf",
+			offerIn:   "v=0\no=- 1 2 IN IP4 127.0.0.1\n",
+			offerWant: "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n",
+			answerIn:  "v=0\ns=-\n",
+			ansWant:   "v=0\r\ns=-\r\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotOffer string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/v1beta/interactions":
+					_, _ = w.Write([]byte(`{"id":"int_crlf_test"}`))
+				case "/v1beta/interactions/int_crlf_test:webrtc":
+					var payload map[string]string
+					_ = json.Unmarshal(body, &payload)
+					gotOffer = payload["offer_sdp"]
+					_ = json.NewEncoder(w).Encode(map[string]string{"answer_sdp": tc.answerIn})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+
+			d := newTestDeps(t, "")
+			svc := voice.From(d)
+			svc.SetEnv(func(k string) string {
+				if k == "GEMINI_API_KEY" {
+					return "secret-gemini-key"
+				}
+				return ""
+			})
+			svc.SetBaseURL(srv.URL + "/v1beta")
+			svc.SetHTTPClient(srv.Client())
+
+			out, err := svc.CreateSession(context.Background(), voice.CreateSessionRequest{OfferSDP: tc.offerIn})
+			if err != nil {
+				t.Fatalf("CreateSession failed: %v", err)
+			}
+			if gotOffer != tc.offerWant {
+				t.Fatalf("offer_sdp mismatch: got %q want %q", gotOffer, tc.offerWant)
+			}
+			if out.AnswerSDP != tc.ansWant {
+				t.Fatalf("answer_sdp mismatch: got %q want %q", out.AnswerSDP, tc.ansWant)
+			}
+		})
 	}
 }

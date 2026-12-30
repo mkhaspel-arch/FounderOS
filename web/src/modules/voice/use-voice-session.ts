@@ -62,23 +62,15 @@ function savePrefs(prefs: VoicePrefs) {
   }
 }
 
-function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 2500): Promise<void> {
-  if (pc.iceGatheringState === 'complete') return Promise.resolve();
-  return new Promise((resolve) => {
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      pc.removeEventListener('icegatheringstatechange', onChange);
-      clearTimeout(timer);
-      resolve();
-    };
-    const onChange = () => {
-      if (pc.iceGatheringState === 'complete') done();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    pc.addEventListener('icegatheringstatechange', onChange);
-  });
+const textDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+
+function decodeDataChannelMessage(data: unknown): string | null {
+  if (typeof data === 'string') return data;
+  if (!textDecoder) return null;
+  if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+    return textDecoder.decode(data);
+  }
+  return null;
 }
 
 type SinkAudioElement = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
@@ -373,58 +365,80 @@ export function useGeminiLiveVoice(
       pcRef.current = pc;
       for (const track of stream.getTracks()) pc.addTrack(track, stream);
 
-      const dc = pc.createDataChannel('events', { ordered: true });
-      dcRef.current = dc;
+      const bindDataChannel = (channel: RTCDataChannel) => {
+        channel.binaryType = 'arraybuffer';
+        if (!dcRef.current || dcRef.current.readyState !== 'open') {
+          dcRef.current = channel;
+        }
 
-      dc.onopen = () => {
-        if (!activeRef.current) return;
-        setCallState('listening');
+        channel.onopen = () => {
+          if (!activeRef.current) return;
+          dcRef.current = channel;
+          setCallState('listening');
+        };
+
+        channel.onmessage = (msg) => {
+          if (!activeRef.current) return;
+          const raw = decodeDataChannelMessage(msg.data);
+          if (!raw) return;
+          let event: LiveEvent;
+          try {
+            event = JSON.parse(raw) as LiveEvent;
+          } catch {
+            return;
+          }
+          const type = event.event_type;
+          if (
+            type === 'output.transcript.start' ||
+            type === 'output.transcript.delta' ||
+            type === 'output.transcript.stop' ||
+            type === 'output.interrupted'
+          ) {
+            if (type === 'output.transcript.delta' && event.source === 'model') {
+              setCallState('speaking');
+            } else if (type === 'output.interrupted') {
+              setCallState('listening');
+            }
+            setTranscripts((cur) => applyTranscriptEvent(cur, event));
+            return;
+          }
+          if (type === 'interaction.status_update') {
+            if (event.status === 'idle') setCallState('listening');
+            else if (event.status === 'in_progress') setCallState('thinking');
+            else if (event.status === 'failed') {
+              setError(event.error?.message ?? event.message ?? 'The voice session failed.');
+              setCallState('error');
+            }
+            return;
+          }
+          if (type === 'function_call') {
+            void handleFunctionCall(event);
+            return;
+          }
+          if (type === 'interaction.requires_reconnection') {
+            onReconnect();
+            return;
+          }
+          if (type === 'error') {
+            setError(event.error?.message ?? event.message ?? 'Gemini Live reported an error.');
+            return;
+          }
+        };
+
+        if (channel.readyState === 'open' && activeRef.current) {
+          dcRef.current = channel;
+          setCallState('listening');
+        }
       };
 
-      dc.onmessage = (msg) => {
-        if (!activeRef.current) return;
-        let event: LiveEvent;
-        try {
-          event = JSON.parse(String(msg.data)) as LiveEvent;
-        } catch {
-          return;
-        }
-        const type = event.event_type;
-        if (
-          type === 'output.transcript.start' ||
-          type === 'output.transcript.delta' ||
-          type === 'output.transcript.stop' ||
-          type === 'output.interrupted'
-        ) {
-          if (type === 'output.transcript.delta' && event.source === 'model') {
-            setCallState('speaking');
-          } else if (type === 'output.interrupted') {
-            setCallState('listening');
-          }
-          setTranscripts((cur) => applyTranscriptEvent(cur, event));
-          return;
-        }
-        if (type === 'interaction.status_update') {
-          if (event.status === 'idle') setCallState('listening');
-          else if (event.status === 'in_progress') setCallState('thinking');
-          else if (event.status === 'failed') {
-            setError(event.error?.message ?? event.message ?? 'The voice session failed.');
-            setCallState('error');
-          }
-          return;
-        }
-        if (type === 'function_call') {
-          void handleFunctionCall(event);
-          return;
-        }
-        if (type === 'interaction.requires_reconnection') {
-          onReconnect();
-          return;
-        }
-        if (type === 'error') {
-          setError(event.error?.message ?? event.message ?? 'Gemini Live reported an error.');
-          return;
-        }
+      const dc = pc.createDataChannel('events', { ordered: true });
+      bindDataChannel(dc);
+
+      pc.ondatachannel = (ev) => {
+        const incoming = ev.channel;
+        if (!incoming) return;
+        if (incoming.label && incoming.label !== 'events') return;
+        bindDataChannel(incoming);
       };
 
       pc.ontrack = (ev) => {
@@ -465,7 +479,6 @@ export function useGeminiLiveVoice(
       const pc = wirePeer(stream, () => reconnectRef.current());
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc);
       const offerSDP = pc.localDescription?.sdp ?? offer.sdp ?? '';
       const res = await reconnectVoiceSession(id, { offer_sdp: offerSDP });
       await pc.setRemoteDescription({ type: 'answer', sdp: res.answer_sdp });
@@ -517,7 +530,6 @@ export function useGeminiLiveVoice(
       const pc = wirePeer(stream, () => reconnectRef.current());
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc);
       const offerSDP = pc.localDescription?.sdp ?? offer.sdp ?? '';
 
       const res = await createVoiceSession({
