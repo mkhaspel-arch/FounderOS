@@ -72,7 +72,7 @@ export type Sender = { owner: number; url: string; topLevel: boolean; current?()
 export type IpcDeps = {
   isTrusted(url: string): boolean;
   smoke: boolean;
-  config(): AppConfig;
+  config(): AppConfig | Promise<AppConfig>;
   org(): Promise<OrgResult>;
   optimalMap(): Promise<OptimalMapResult>;
   revealMemory(id: string): Promise<ActionResult>;

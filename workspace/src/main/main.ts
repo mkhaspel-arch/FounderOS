@@ -28,8 +28,8 @@ import {
 import { APPS_PARTITION } from '../shared/apps';
 import { CH, type AppConfig, type ChatStatus, type MenuCommand } from '../shared/channels';
 import type { CwdChoice } from '../shared/ipc-schemas';
-import { DEFAULT_FOUNDEROS_URL, LOCAL_FOUNDEROS_2_URL, guestNavigation, isSafeExternalUrl, isTrustedRendererUrl, resolveBaseUrl } from '../shared/urls';
-import { createOrgFetcher } from './founderos2';
+import { DEFAULT_FOUNDEROS_URL, LOCAL_FOUNDEROS_2_URL, LOCAL_FOUNDEROS_2_WEB_URL, guestNavigation, isSafeExternalUrl, isTrustedRendererUrl, resolveBaseUrl, resolveWebEnvUrl } from '../shared/urls';
+import { createOrgFetcher, discoverWebTarget, type WebTarget } from './founderos2';
 import { contentHandler, contentTransport } from './content-os';
 import { createCompanyMemory } from './company-memory';
 import { createUsageReader } from './usage';
@@ -76,6 +76,24 @@ const IS_MAC = process.platform === 'darwin';
 const HOME = os.homedir();
 const BASE = resolveBaseUrl(process.env);
 if (BASE.warning) console.warn(BASE.warning);
+const WEB_ENV_URL = resolveWebEnvUrl(process.env);
+let webTarget: WebTarget = { url: WEB_ENV_URL ?? BASE.url, mode: 'legacy' };
+
+async function refreshWebTarget(): Promise<WebTarget> {
+  if (SMOKE) {
+    webTarget = { url: BASE.url, mode: 'legacy' };
+    return webTarget;
+  }
+  webTarget = await discoverWebTarget({
+    fetcher: (url, init) => net.fetch(url, init),
+    baseUrl: BASE.url,
+    baseUrlSource: BASE.source,
+    webEnvUrl: WEB_ENV_URL,
+    devWebUrl: LOCAL_FOUNDEROS_2_WEB_URL,
+    v2ApiUrl: LOCAL_FOUNDEROS_2_URL,
+  });
+  return webTarget;
+}
 
 const isDir = (p: string) => {
   try {
@@ -272,6 +290,8 @@ function appConfig(): AppConfig {
     baseUrl: BASE.url,
     baseUrlSource: BASE.source,
     baseUrlWarning: BASE.warning,
+    webUrl: webTarget.url,
+    webMode: webTarget.mode,
     home: HOME,
     repoPath: REPO_PATH,
     chatCwd: CHAT_CWD,
@@ -317,7 +337,10 @@ function registerIpc(): void {
   const handlers = createIpcHandlers({
     isTrusted,
     smoke: SMOKE,
-    config: appConfig,
+    config: async () => {
+      await refreshWebTarget();
+      return appConfig();
+    },
     org: () => orgFetcher.fetch(),
     optimalMap: SMOKE ? smokeOptimalMap : memory.read,
     revealMemory: memory.reveal,
@@ -388,13 +411,13 @@ let lastGuest: WebContents | null = null;
 function guardGuest(guest: WebContents): void {
   lastGuest = guest;
   guest.setWindowOpenHandler(({ url }) => {
-    const where = guestNavigation(url, BASE.url);
+    const where = guestNavigation(url, webTarget.url);
     if (where === 'allow') void guest.loadURL(url);
     else if (where === 'external') void shell.openExternal(url);
     return { action: 'deny' };
   });
   const keepInside = (e: { preventDefault(): void }, url: string) => {
-    const where = guestNavigation(url, BASE.url);
+    const where = guestNavigation(url, webTarget.url);
     if (where === 'allow') return;
     e.preventDefault();
     if (where === 'external') void shell.openExternal(url);
@@ -405,7 +428,7 @@ function guardGuest(guest: WebContents): void {
   });
   // loadURL calls skip will-navigate; stop any that leave FounderOS anyway.
   guest.on('did-start-navigation', (e) => {
-    if (e.isMainFrame && !e.isSameDocument && guestNavigation(e.url, BASE.url) !== 'allow') guest.stop();
+    if (e.isMainFrame && !e.isSameDocument && guestNavigation(e.url, webTarget.url) !== 'allow') guest.stop();
   });
   guest.on('did-navigate', (_e, url, code) => guestLoads.set(guest.id, { url, code, error: null }));
   guest.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL, isMainFrame) => {
@@ -478,7 +501,7 @@ function createWindow(): BrowserWindow {
 
   wc.on('will-attach-webview', (e, prefs, params) => {
     lockDownWebPreferences(prefs as unknown as Record<string, unknown>);
-    const check = checkWebviewAttach(params, BASE.url);
+    const check = checkWebviewAttach(params, webTarget.url);
     if (!check.ok) {
       console.warn(`blocked a webview: ${check.reason}`);
       e.preventDefault();

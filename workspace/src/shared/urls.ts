@@ -8,7 +8,11 @@
 export const DEFAULT_FOUNDEROS_URL = 'http://127.0.0.1:4100';
 /** The FounderOS 2.0 Go backend on this Mac, used as a fallback when :4100 is not running. */
 export const LOCAL_FOUNDEROS_2_URL = 'http://127.0.0.1:8801';
+/** The FounderOS 2.0 Vite web dev server on this Mac (`make fos-dev`). */
+export const LOCAL_FOUNDEROS_2_WEB_URL = 'http://127.0.0.1:5300';
 export const CONTENT_URL = 'founderos-content://app/';
+
+export type WebMode = 'legacy' | 'founderos2';
 
 export type BaseUrl = {
   /** Origin plus any path prefix, never a trailing slash. */
@@ -46,6 +50,42 @@ export function resolveBaseUrl(env: Record<string, string | undefined>): BaseUrl
   };
 }
 
+/** FOUNDEROS_WEB_URL when it is a plain http(s) URL, else null. */
+export function resolveWebEnvUrl(env: Record<string, string | undefined>): string | null {
+  const raw = env.FOUNDEROS_WEB_URL?.trim() ?? '';
+  if (!raw) return null;
+  return normalizeBase(raw)?.url ?? null;
+}
+
+const FOUNDEROS_2_ROUTES: Record<string, string> = {
+  '/': '/home',
+  '/org': '/agents?tab=map',
+  '/agents': '/agents',
+  '/skills': '/skills',
+  '/brain': '/brain',
+  '/blueprint': '/blueprint',
+  '/funnel': '/funnel',
+  '/integrations': '/connections',
+  '/usage': '/usage',
+  '/comms': '/chat',
+  '/social': '/studio',
+  '/workflows': '/lab',
+  '/doctor': '/settings',
+  '/analytics': '/usage',
+  '/personas': '/apps',
+  '/brand-deals': '/apps',
+  '/finances': '/apps',
+  '/trading': '/apps',
+  '/clients': '/apps',
+  '/crm': '/apps',
+  '/adpilot': '/apps',
+};
+
+/** Maps a legacy workspace route to its FounderOS 2.0 web route. */
+export function founderOS2Path(route: string): string {
+  return FOUNDEROS_2_ROUTES[route] ?? route;
+}
+
 /** The address of one FounderOS page. `route` must be an absolute path. */
 export function appUrl(base: string, route: string): string {
   if (route === '/content') return CONTENT_URL;
@@ -53,6 +93,15 @@ export function appUrl(base: string, route: string): string {
     throw new Error(`route must be an absolute path, got "${route}"`);
   }
   return base + route;
+}
+
+/** The address of one FounderOS page for the active web mode. */
+export function webAppUrl(base: string, route: string, mode: WebMode = 'legacy'): string {
+  if (route === '/content') return CONTENT_URL;
+  if (!route.startsWith('/') || route.startsWith('//')) {
+    throw new Error(`route must be an absolute path, got "${route}"`);
+  }
+  return mode === 'founderos2' ? base + founderOS2Path(route) : appUrl(base, route);
 }
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);

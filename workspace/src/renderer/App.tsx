@@ -131,6 +131,15 @@ export function App() {
           }
           case 'reload-app':
             setReload({ tab: tabRef.current, seq: n });
+            void founderos.config().then(
+              (next) => {
+                if (next.smoke) return;
+                setConfig((prev) =>
+                  prev && prev.webUrl === next.webUrl && prev.webMode === next.webMode ? prev : next,
+                );
+              },
+              () => undefined,
+            );
             break;
           case 'open-app':
             openApp(cmd.route, n);

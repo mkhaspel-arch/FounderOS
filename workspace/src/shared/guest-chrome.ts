@@ -19,6 +19,7 @@ export const HIDE_OS_SIDEBAR_CSS = [
   `${OS_SIDEBAR_SELECTOR} { display: none !important; }`,
   'div.fixed.inset-y-0.left-0[aria-label="Reveal sidebar"] { display: none !important; }',
   `:root { ${OS_SIDEBAR_WIDTH_VAR}: 0px !important; }`,
+  '[data-slot="sidebar"] { display: none !important; }',
 ].join('\n');
 
 /*

@@ -549,7 +549,7 @@ export function BuildTab({
     <Activity mode={agentsOpen ? 'visible' : 'hidden'}>
       <section className="panel" data-panel="agents">
         <AgentsTab feed={org} sessions={agents.sessions} error={agents.error} loading={local.loading || !!devices.remote?.loading}
-          {...agentNav} base={config.baseUrl} reloadSeq={reloadSeq}
+          {...agentNav} base={config.webUrl ?? config.baseUrl} webMode={config.webMode} reloadSeq={reloadSeq}
           onReveal={showSession} onGraph={onGraph}>
           <div className="glass-well mx-4 h-[calc(100%-1rem)] rounded-nested p-1">
             <AgentViews feed={org} active={agentsOpen} chatPanel={<ChatPanel config={config} chat={chat} compact />} chatRunning={chat.state.running}
@@ -591,7 +591,7 @@ export function BuildTab({
                 className="glass-float glass-transition absolute start-4 top-3 z-20 inline-flex size-10 items-center justify-center rounded-full text-g-muted outline-none hover:text-g-ink focus-visible:glass-focus [&_svg]:size-4">
                 <PanelLeft />
               </button>
-              <SpaceHud org={org} baseUrl={config.baseUrl} zoom={space.view.k}
+              <SpaceHud org={org} baseUrl={org.data?.url ?? config.webUrl ?? config.baseUrl} zoom={space.view.k}
                 picker={layer ? undefined : <CanvasPicker {...picker} compact />}
                 cards={space.tiles.filter(t => t.kind === 'terminal' ? !sideIds.includes(t.paneId) : !space.columns).length
                   - groups.reduce((sum, g) => sum + g.ids.length - 1, 0)}

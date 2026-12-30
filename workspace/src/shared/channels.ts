@@ -22,6 +22,7 @@ import type { Agent, Department } from './org';
 import type { BuildPluginList } from './build-plugins';
 import type { PresetId } from './presets';
 import type { ChatEvent } from './stream-json';
+import type { WebMode } from './urls';
 import type { LocalHistory, UsageRange, UsageReport } from './usage';
 import type {
   ActionResult,
@@ -102,6 +103,8 @@ export type AppConfig = {
   baseUrl: string;
   baseUrlSource: 'env' | 'default';
   baseUrlWarning: string | null;
+  webUrl?: string;
+  webMode?: WebMode;
   home: string;
   repoPath: string | null;
   chatCwd: string;

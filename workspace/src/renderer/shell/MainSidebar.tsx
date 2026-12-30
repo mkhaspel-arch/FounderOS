@@ -94,12 +94,15 @@ export function MainSidebar({ nav, onPress, onSettings, config, children }: {
           </button>
         )}
         {config?.smoke ? <span className="px-2.5 pb-1 text-cap text-g-warn">Smoke run</span> : null}
-        {config && !compact ? (
-          <span className="flex flex-col px-2.5 text-faint" title={`FounderOS: ${config.baseUrl}`} data-nav-host>
-            <span className="text-g-dim">FounderOS</span>
-            <span className="truncate text-g-muted">{hostOf(config.baseUrl)}</span>
-          </span>
-        ) : null}
+        {config && !compact ? (() => {
+          const hostUrl = config.webUrl ?? config.baseUrl;
+          return (
+            <span className="flex flex-col px-2.5 text-faint" title={`FounderOS: ${hostUrl}`} data-nav-host>
+              <span className="text-g-dim">FounderOS</span>
+              <span className="truncate text-g-muted">{hostOf(hostUrl)}</span>
+            </span>
+          );
+        })() : null}
       </div>
     </nav>
   );

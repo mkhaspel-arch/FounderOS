@@ -147,19 +147,25 @@ html:root[data-theme] ${OS_MARK_SELECTOR} { filter: ${light ? 'invert(1)' : 'non
 
 // A full navigation loses all sheets. Apply before revealing each new page,
 // then replace its sheet in place, even if two slider changes finish out of order.
-export function followGuestTheme(guest: Pick<Electron.WebviewTag, 'insertCSS' | 'removeInsertedCSS'>) {
+export function followGuestTheme(
+  guest: Pick<Electron.WebviewTag, 'insertCSS' | 'removeInsertedCSS'>,
+  mode: 'legacy' | 'founderos2' = 'legacy',
+) {
   let revision = 0;
   let applied: { revision: number; key: string } | undefined;
   const apply = async () => {
     const current = ++revision;
-    const next = await guest.insertCSS(guestThemeCss(appearanceTokens()));
+    const css = mode === 'founderos2' ? HIDE_OS_SIDEBAR_CSS : guestThemeCss(appearanceTokens());
+    const next = await guest.insertCSS(css);
     const late = applied && current < applied.revision;
     const remove = late ? next : applied?.key;
     if (!late) applied = { revision: current, key: next };
     if (remove && remove !== applied?.key) await guest.removeInsertedCSS(remove).catch(() => undefined);
   };
-  const dispose = appearance.subscribe(() => {
-    if (revision) void apply().catch(() => undefined); // Navigation may have discarded the guest.
-  });
+  const dispose = mode === 'founderos2'
+    ? () => undefined
+    : appearance.subscribe(() => {
+        if (revision) void apply().catch(() => undefined); // Navigation may have discarded the guest.
+      });
   return { apply, dispose };
 }

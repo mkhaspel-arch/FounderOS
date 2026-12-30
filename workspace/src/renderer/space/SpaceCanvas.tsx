@@ -404,7 +404,7 @@ export function SpaceCanvas(props: {
                 active={props.active && machines.active && !state.columns && (!state.expandedId || tile.id === state.expandedId)} />}
               {tile.kind === 'terminal' && !session && <div className="p-4 text-cap text-g-muted">Waiting for the session. Check the device connection if it stays offline.</div>}
               {tile.kind === 'page' ? (
-                <PageBody base={config.baseUrl} route={tile.route} reloadSeq={pageReload[tile.id] ?? 0} />
+                <PageBody base={config.webUrl ?? config.baseUrl} webMode={config.webMode} route={tile.route} reloadSeq={pageReload[tile.id] ?? 0} />
               ) : null}
             </TileFrame>
           );

@@ -2,10 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { isLoopbackUrl } from '../src/shared/urls';
+import { CONTENT_URL, founderOS2Path, isLoopbackUrl, resolveWebEnvUrl, webAppUrl } from '../src/shared/urls';
+import { HIDE_OS_SIDEBAR_CSS } from '../src/shared/guest-chrome';
 import type { Fetcher, FetchResponse } from '../src/main/backend';
 import { fetchCompanyOrg } from '../src/main/company-org';
-import { createFounderOS2Client, createOrgFetcher } from '../src/main/founderos2';
+import { createFounderOS2Client, createOrgFetcher, discoverWebTarget } from '../src/main/founderos2';
+import { followGuestTheme } from '../src/renderer/apps/guest-theme';
 
 const SAMPLE_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -295,4 +297,161 @@ test('fetchCompanyOrg uses fallbackDirectory when legacy /api routes are offline
   } finally {
     await rm(home, { recursive: true, force: true });
   }
+});
+
+function typedRes(status: number, contentType: string): FetchResponse {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => ({}),
+    headers: {
+      get: (name: string) => (name.toLowerCase() === 'content-type' ? contentType : null),
+    },
+  };
+}
+
+test('founderOS2Path and webAppUrl map legacy routes for FounderOS 2.0', () => {
+  expect(founderOS2Path('/')).toBe('/home');
+  expect(founderOS2Path('/org')).toBe('/agents?tab=map');
+  expect(founderOS2Path('/agents')).toBe('/agents');
+  expect(founderOS2Path('/skills')).toBe('/skills');
+  expect(founderOS2Path('/brain')).toBe('/brain');
+  expect(founderOS2Path('/blueprint')).toBe('/blueprint');
+  expect(founderOS2Path('/funnel')).toBe('/funnel');
+  expect(founderOS2Path('/integrations')).toBe('/connections');
+  expect(founderOS2Path('/usage')).toBe('/usage');
+  expect(founderOS2Path('/comms')).toBe('/chat');
+  expect(founderOS2Path('/social')).toBe('/studio');
+  expect(founderOS2Path('/workflows')).toBe('/lab');
+  expect(founderOS2Path('/doctor')).toBe('/settings');
+  expect(founderOS2Path('/analytics')).toBe('/usage');
+  for (const r of ['/personas', '/brand-deals', '/finances', '/trading', '/clients', '/crm', '/adpilot']) {
+    expect(founderOS2Path(r), r).toBe('/apps');
+  }
+  expect(founderOS2Path('/custom')).toBe('/custom');
+
+  expect(webAppUrl('http://127.0.0.1:5300', '/org', 'founderos2')).toBe('http://127.0.0.1:5300/agents?tab=map');
+  expect(webAppUrl('http://127.0.0.1:5300', '/', 'founderos2')).toBe('http://127.0.0.1:5300/home');
+  expect(webAppUrl('http://127.0.0.1:5300', '/skills', 'founderos2')).toBe('http://127.0.0.1:5300/skills');
+  expect(webAppUrl('http://127.0.0.1:5300', '/integrations', 'founderos2')).toBe('http://127.0.0.1:5300/connections');
+  expect(webAppUrl('http://127.0.0.1:5300', '/content', 'founderos2')).toBe(CONTENT_URL);
+  expect(webAppUrl('http://127.0.0.1:4100', '/org', 'legacy')).toBe('http://127.0.0.1:4100/org');
+  expect(webAppUrl('http://127.0.0.1:4100', '/org')).toBe('http://127.0.0.1:4100/org');
+  expect(() => webAppUrl('http://127.0.0.1:5300', 'org', 'founderos2')).toThrow();
+  expect(() => webAppUrl('http://127.0.0.1:5300', '//evil.test/x', 'founderos2')).toThrow();
+});
+
+test('resolveWebEnvUrl accepts plain http(s) URLs and rejects invalid values', () => {
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: '  http://127.0.0.1:5300/  ' })).toBe('http://127.0.0.1:5300');
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: 'https://web.example/fos/' })).toBe('https://web.example/fos');
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: '   ' })).toBeNull();
+  expect(resolveWebEnvUrl({})).toBeNull();
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: 'ftp://example.test' })).toBeNull();
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: 'https://user:pass@example.test' })).toBeNull();
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: 'http://127.0.0.1:5300?a=1' })).toBeNull();
+  expect(resolveWebEnvUrl({ FOUNDEROS_WEB_URL: 'not-a-url' })).toBeNull();
+});
+
+test('discoverWebTarget chooses legacy, :5300 dev, :8801 build, and explicit env overrides accurately', async () => {
+  // Legacy :4100 reachable -> stays legacy.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:4100',
+      baseUrlSource: 'default',
+      fetcher: async (url) => {
+        if (url === 'http://127.0.0.1:4100/api/departments') return typedRes(200, 'application/json');
+        throw new Error('unexpected ' + url);
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:4100', mode: 'legacy' });
+
+  // :4100 down, :5300 returns 200 HTML, :8801 returns 404 JSON (make fos-dev) -> :5300 founderos2.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:4100',
+      baseUrlSource: 'default',
+      fetcher: async (url) => {
+        if (url.startsWith('http://127.0.0.1:4100')) throw new Error('ECONNREFUSED');
+        if (url === 'http://127.0.0.1:5300/') return typedRes(200, 'text/html; charset=utf-8');
+        if (url === 'http://127.0.0.1:8801/') return typedRes(404, 'application/json');
+        if (url === 'http://127.0.0.1:8801/api/v1/auth/csrf') return typedRes(200, 'application/json');
+        throw new Error('unexpected ' + url);
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:5300', mode: 'founderos2' });
+
+  // :4100 down, :5300 down, :8801 returns 200 HTML (make fos-app) -> :8801 founderos2.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:4100',
+      baseUrlSource: 'default',
+      fetcher: async (url) => {
+        if (url.startsWith('http://127.0.0.1:4100') || url.startsWith('http://127.0.0.1:5300')) {
+          throw new Error('ECONNREFUSED');
+        }
+        if (url === 'http://127.0.0.1:8801/') return typedRes(200, 'text/html');
+        if (url === 'http://127.0.0.1:8801/api/v1/auth/csrf') return typedRes(200, 'application/json');
+        throw new Error('unexpected ' + url);
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:8801', mode: 'founderos2' });
+
+  // :4100 down, :5300 down, :8801 returns 404 JSON on / and 200 on csrf -> :5300 founderos2.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:4100',
+      baseUrlSource: 'default',
+      fetcher: async (url) => {
+        if (url.startsWith('http://127.0.0.1:4100') || url.startsWith('http://127.0.0.1:5300')) {
+          throw new Error('ECONNREFUSED');
+        }
+        if (url === 'http://127.0.0.1:8801/') return typedRes(404, 'application/json');
+        if (url === 'http://127.0.0.1:8801/api/v1/auth/csrf') return typedRes(200, 'application/json');
+        throw new Error('unexpected ' + url);
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:5300', mode: 'founderos2' });
+
+  // Explicit FOUNDEROS_URL pointing at :8801 (API only) with :5300 serving HTML -> :5300 founderos2.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:8801',
+      baseUrlSource: 'env',
+      fetcher: async (url) => {
+        if (url === 'http://127.0.0.1:8801/api/v1/auth/csrf') return typedRes(200, 'application/json');
+        if (url === 'http://127.0.0.1:8801/') return typedRes(404, 'application/json');
+        if (url === 'http://127.0.0.1:5300/') return typedRes(200, 'text/html');
+        throw new Error('unexpected ' + url);
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:5300', mode: 'founderos2' });
+
+  // Explicit FOUNDEROS_WEB_URL pointing at :5300 -> :5300 founderos2 without probing.
+  expect(
+    await discoverWebTarget({
+      baseUrl: 'http://127.0.0.1:4100',
+      baseUrlSource: 'default',
+      webEnvUrl: 'http://127.0.0.1:5300/',
+      fetcher: async () => {
+        throw new Error('should not probe');
+      },
+    }),
+  ).toEqual({ url: 'http://127.0.0.1:5300', mode: 'founderos2' });
+});
+
+test('followGuestTheme in founderos2 mode inserts only HIDE_OS_SIDEBAR_CSS', async () => {
+  const inserted: string[] = [];
+  const guest = {
+    insertCSS: async (css: string) => {
+      inserted.push(css);
+      return `k-${inserted.length}`;
+    },
+    removeInsertedCSS: async () => undefined,
+  };
+  const theme = followGuestTheme(guest, 'founderos2');
+  await theme.apply();
+  theme.dispose();
+  expect(inserted).toEqual([HIDE_OS_SIDEBAR_CSS]);
+  expect(inserted[0]).toContain('[data-slot="sidebar"] { display: none !important; }');
+  expect(inserted[0]).not.toContain('html, body { background: transparent !important; }');
 });

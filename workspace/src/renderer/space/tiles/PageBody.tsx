@@ -7,14 +7,14 @@ import { RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { APPS_PARTITION } from '../../../shared/apps';
-import { appUrl } from '../../../shared/urls';
+import { webAppUrl, type WebMode } from '../../../shared/urls';
 import { followAppShortcuts } from '../../apps/app-prefs';
 import { markSwap } from '../../apps/guest-mark';
 import { followGuestTheme } from '../../apps/guest-theme';
 
 type Webview = Electron.WebviewTag;
 
-export function PageBody({ base, route, reloadSeq }: { base: string; route: string; reloadSeq: number }) {
+export function PageBody({ base, route, webMode = 'legacy', reloadSeq }: { base: string; route: string; webMode?: WebMode; reloadSeq: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const wvRef = useRef<Webview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,14 +28,14 @@ export function PageBody({ base, route, reloadSeq }: { base: string; route: stri
     const wv = document.createElement('webview') as Webview;
     wv.setAttribute('partition', APPS_PARTITION);
     wv.setAttribute('allowpopups', '');
-    wv.setAttribute('src', appUrl(base, route));
+    wv.setAttribute('src', webAppUrl(base, route, webMode));
     host.appendChild(wv);
     wvRef.current = wv;
 
     // The inserted stylesheets live in one loaded document: a full navigation
     // drops them, so every new document gets them.
     const mark = markSwap(wv, base);
-    const theme = followGuestTheme(wv);
+    const theme = followGuestTheme(wv, webMode);
     const stopShortcuts = followAppShortcuts(wv);
     let ready = false;
     const onNavigate = (e: Electron.DidNavigateEvent) => {
@@ -77,11 +77,11 @@ export function PageBody({ base, route, reloadSeq }: { base: string; route: stri
       wv.remove();
       wvRef.current = null;
     };
-  }, [base, route]);
+  }, [base, route, webMode]);
 
   const retry = () => {
     setFailure(null);
-    wvRef.current?.setAttribute('src', appUrl(base, route));
+    wvRef.current?.setAttribute('src', webAppUrl(base, route, webMode));
   };
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export function PageBody({ base, route, reloadSeq }: { base: string; route: stri
         <div className="absolute inset-0 flex flex-col items-start gap-3 bg-g-layer p-6 text-body select-text" data-page-error>
           <span className="text-g-err">FounderOS did not answer</span>
           <span className="max-w-[520px] break-words text-cap text-g-muted">
-            {appUrl(base, route)}: {failure}
+            {webAppUrl(base, route, webMode)}: {failure}
           </span>
           <Button size="sm" onClick={retry}>
             <RotateCw /> Try again

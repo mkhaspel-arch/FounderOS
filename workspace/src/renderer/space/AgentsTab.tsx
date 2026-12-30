@@ -2,6 +2,7 @@ import { ArrowUpRight, Brain, Folder } from 'lucide-react';
 import { Activity, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import type { WebMode } from '../../shared/urls';
 import { agentSections, type AgentPage } from '../shell/nav';
 import { PresetIcon } from '../terminal/PresetIcon';
 import { agentProjects, isRunningSession, projectTask } from './agent-projects';
@@ -13,6 +14,7 @@ export type AgentNav = { page: AgentPage; onPage(page: AgentPage): void };
 
 type Props = AgentNav & {
   base: string;
+  webMode?: WebMode;
   reloadSeq: number;
   feed: OrgFeed;
   sessions: BuildSession[];
@@ -54,7 +56,7 @@ function ProjectSession({ session, stale, onReveal }: { session: BuildSession; s
   );
 }
 
-export function AgentsTab({ feed, sessions, error, loading, onReveal, onGraph, page, onPage, base, reloadSeq, children }: Props) {
+export function AgentsTab({ feed, sessions, error, loading, onReveal, onGraph, page, onPage, base, webMode, reloadSeq, children }: Props) {
   const overview = page === '/agents';
   const { projects, running, idle, needsInput } = agentProjects(sessions);
   const [showIdle, setShowIdle] = useState(false);
@@ -119,7 +121,7 @@ export function AgentsTab({ feed, sessions, error, loading, onReveal, onGraph, p
           {children ?? <div className="glass-float mx-4 h-[calc(100%-1rem)] rounded-nested pt-3"><AgentsBoard feed={feed} active /></div>}
         </Activity>
         {!overview && <div className="glass-well mx-4 h-[calc(100%-1rem)] overflow-hidden rounded-nested p-1">
-          <PageBody key={page} base={base} route={page} reloadSeq={reloadSeq} />
+          <PageBody key={page} base={base} route={page} webMode={webMode} reloadSeq={reloadSeq} />
         </div>}
       </div>
     </div>

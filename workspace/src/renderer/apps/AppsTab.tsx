@@ -15,7 +15,7 @@ import { useStore } from 'zustand';
 import { shownSections } from '../../shared/app-prefs';
 import { APPS_PARTITION, DEFAULT_APP_ROUTE, OPERATOR_SECTIONS, routeOfUrl, type AppEntry } from '../../shared/apps';
 import type { AppConfig } from '../../shared/channels';
-import { appUrl, CONTENT_URL } from '../../shared/urls';
+import { CONTENT_URL, webAppUrl } from '../../shared/urls';
 import { founderos } from '../api';
 import { appDestination } from '../shell/nav';
 import { APP_ZOOM, appZoom, followAppShortcuts, useAppPrefs } from './app-prefs';
@@ -47,7 +47,8 @@ export function AppsTab({
   onSettings(): void;
   onSystemLink(route: string): void;
 }) {
-  const base = config.baseUrl;
+  const base = config.webUrl ?? config.baseUrl;
+  const webMode = config.webMode ?? 'legacy';
   const zoom = useStore(appZoom);
   const sections = shownSections(OPERATOR_SECTIONS, useAppPrefs());
   const hostRef = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export function AppsTab({
       ? sections[0]?.apps[0]?.route ?? DEFAULT_APP_ROUTE : nav.route,
   );
 
-  const [url, setUrl] = useState(() => appUrl(base, firstRoute));
+  const [url, setUrl] = useState(() => webAppUrl(base, firstRoute, webMode));
   // The rail item clicked, until its page commits.
   const [pending, setPending] = useState<string | null>(firstRoute);
   const [loading, setLoading] = useState(true);
@@ -82,7 +83,7 @@ export function AppsTab({
     wv.style.visibility = 'hidden';
     wv.setAttribute('partition', APPS_PARTITION);
     wv.setAttribute('allowpopups', '');
-    wv.setAttribute('src', appUrl(base, firstRoute));
+    wv.setAttribute('src', webAppUrl(base, firstRoute, webMode));
     host.appendChild(wv);
     wvRef.current = wv;
 
@@ -90,7 +91,7 @@ export function AppsTab({
     // until its sidebar is hidden, even when navigating twice in quick succession.
     let doc = 0;
     const mark = markSwap(wv, base);
-    const theme = followGuestTheme(wv);
+    const theme = followGuestTheme(wv, webMode);
     const stopShortcuts = followAppShortcuts(wv);
     const applyZoom = () => {
       if (ready.current) wv.setZoomFactor(appZoom.getState() / 100);
@@ -109,7 +110,7 @@ export function AppsTab({
         if (wv.getURL() !== next) return;
         onSystemLink(route);
         if (wv.canGoToOffset(-1)) wv.goToOffset(-1);
-        else void wv.loadURL(appUrl(base, firstRoute)).catch(() => undefined);
+        else void wv.loadURL(webAppUrl(base, firstRoute, webMode)).catch(() => undefined);
       });
       return true;
     };
@@ -183,7 +184,7 @@ export function AppsTab({
       ready.current = false;
       doc += 1;
     };
-  }, [base, firstRoute, onSystemLink, syncHistory]);
+  }, [base, firstRoute, webMode, onSystemLink, syncHistory]);
 
   const load = useCallback((target: string) => {
     const wv = wvRef.current;
@@ -196,9 +197,9 @@ export function AppsTab({
   const go = useCallback(
     (route: string) => {
       setPending(route);
-      load(appUrl(base, route));
+      load(webAppUrl(base, route, webMode));
     },
-    [base, load],
+    [base, webMode, load],
   );
 
   useEffect(() => {

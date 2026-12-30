@@ -10,7 +10,12 @@ import { z } from 'zod';
 import { ActivityEventSchema, type ActivityEvent } from '../shared/activity';
 import type { OrgResult } from '../shared/channels';
 import { AgentSchema, CONDUCTOR_ID, DepartmentSchema, type Agent, type Department } from '../shared/org';
-import { isLoopbackUrl } from '../shared/urls';
+import {
+  isLoopbackUrl,
+  LOCAL_FOUNDEROS_2_URL,
+  LOCAL_FOUNDEROS_2_WEB_URL,
+  type WebMode,
+} from '../shared/urls';
 import { fetchOrg, type Fetcher, type FetchResponse } from './backend';
 
 type Reason = 'unreachable' | 'http' | 'invalid';
@@ -527,4 +532,92 @@ export function createOrgFetcher(options: {
   }
 
   return { fetch, readDirectory };
+}
+
+export type WebTarget = { url: string; mode: WebMode };
+
+type ProbeResult =
+  | { reachable: true; ok: boolean; status: number; contentType: string }
+  | { reachable: false };
+
+function trimSlash(url: string): string {
+  return url.replace(/\/+$/, '');
+}
+
+function isHtml(p: ProbeResult): boolean {
+  return p.reachable && p.ok && (p.contentType === '' || p.contentType.toLowerCase().includes('text/html'));
+}
+
+export async function discoverWebTarget(options: {
+  fetcher: Fetcher;
+  baseUrl: string;
+  baseUrlSource: 'env' | 'default';
+  webEnvUrl?: string | null;
+  devWebUrl?: string;
+  v2ApiUrl?: string;
+  timeoutMs?: number;
+}): Promise<WebTarget> {
+  const baseUrl = trimSlash(options.baseUrl);
+  const webEnvUrl = options.webEnvUrl ? trimSlash(options.webEnvUrl) : null;
+  const devWebUrl = trimSlash(options.devWebUrl ?? LOCAL_FOUNDEROS_2_WEB_URL);
+  const v2ApiUrl = trimSlash(options.v2ApiUrl ?? LOCAL_FOUNDEROS_2_URL);
+  const timeoutMs = options.timeoutMs ?? 1500;
+
+  async function probe(url: string, accept: string): Promise<ProbeResult> {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await options.fetcher(url, {
+        method: 'GET',
+        signal: ctl.signal,
+        headers: { accept },
+        credentials: 'omit',
+      });
+      return {
+        reachable: true,
+        ok: res.ok,
+        status: res.status,
+        contentType: res.headers?.get('content-type') ?? '',
+      };
+    } catch {
+      return { reachable: false };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (webEnvUrl) {
+    if (webEnvUrl === devWebUrl || webEnvUrl === v2ApiUrl) {
+      return { url: webEnvUrl, mode: 'founderos2' };
+    }
+    const csrf = await probe(`${webEnvUrl}/api/v1/auth/csrf`, 'application/json');
+    return { url: webEnvUrl, mode: csrf.reachable && csrf.ok ? 'founderos2' : 'legacy' };
+  }
+
+  if (options.baseUrlSource === 'env') {
+    const csrf = await probe(`${baseUrl}/api/v1/auth/csrf`, 'application/json');
+    if (csrf.reachable && csrf.ok) {
+      const baseWeb = await probe(`${baseUrl}/`, 'text/html');
+      if (isHtml(baseWeb)) return { url: baseUrl, mode: 'founderos2' };
+      if (isLoopbackUrl(baseUrl) && devWebUrl) {
+        const devWeb = await probe(`${devWebUrl}/`, 'text/html');
+        if (isHtml(devWeb)) return { url: devWebUrl, mode: 'founderos2' };
+      }
+      return { url: baseUrl, mode: 'founderos2' };
+    }
+    return { url: baseUrl, mode: 'legacy' };
+  }
+
+  const legacy = await probe(`${baseUrl}/api/departments`, 'application/json');
+  if (legacy.reachable) return { url: baseUrl, mode: 'legacy' };
+
+  const [devProbe, v2WebProbe, v2ApiProbe] = await Promise.all([
+    probe(`${devWebUrl}/`, 'text/html'),
+    probe(`${v2ApiUrl}/`, 'text/html'),
+    probe(`${v2ApiUrl}/api/v1/auth/csrf`, 'application/json'),
+  ]);
+  if (isHtml(devProbe)) return { url: devWebUrl, mode: 'founderos2' };
+  if (isHtml(v2WebProbe)) return { url: v2ApiUrl, mode: 'founderos2' };
+  if (v2ApiProbe.reachable) return { url: devWebUrl, mode: 'founderos2' };
+  return { url: baseUrl, mode: 'legacy' };
 }
