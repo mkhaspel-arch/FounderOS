@@ -342,6 +342,7 @@ function registerIpc(): void {
       return appConfig();
     },
     org: () => orgFetcher.fetch(),
+    saveAgentAvatar: SMOKE ? async () => ({ ok: true }) : (req) => orgFetcher.saveAvatar(req),
     optimalMap: SMOKE ? smokeOptimalMap : memory.read,
     revealMemory: memory.reveal,
     usage: createUsageReader({

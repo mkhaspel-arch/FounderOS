@@ -20,9 +20,10 @@ export type FetchResponse = { ok: boolean; status: number; json(): Promise<unkno
 export type Fetcher = (
   url: string,
   init: {
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
     signal: AbortSignal;
     headers: Record<string, string>;
+    body?: string;
     credentials?: 'include' | 'omit';
   },
 ) => Promise<FetchResponse>;

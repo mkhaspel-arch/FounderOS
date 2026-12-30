@@ -2,8 +2,10 @@ import { createStore } from 'zustand/vanilla';
 import {
   ALL_GALLERY_ITEMS,
   findGalleryItem,
+  type GalleryItem,
   type ResolvedPalette,
 } from '../../../../web/src/lib/avatar-gallery-data';
+import type { AgentAvatar } from '../../shared/org';
 import { browserStorage, type PrefsStorage } from '../terminal/panel/panel-prefs';
 
 export const DESKTOP_AVATAR_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml';
@@ -35,6 +37,19 @@ export function isSafeAvatarDataUrl(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_DESKTOP_AVATAR_BYTES && DATA_URL_RE.test(value);
 }
 
+function mixHex(hexA: string, hexB: string, weightA: number): string {
+  const a = hexA.replace('#', '');
+  const b = hexB.replace('#', '');
+  if (a.length !== 6 || b.length !== 6) return hexA;
+  const w = Math.max(0, Math.min(1, weightA));
+  const mix = (offset: number) => {
+    const va = parseInt(a.slice(offset, offset + 2), 16);
+    const vb = parseInt(b.slice(offset, offset + 2), 16);
+    return Math.round(va * w + vb * (1 - w)).toString(16).padStart(2, '0');
+  };
+  return `#${mix(0)}${mix(2)}${mix(4)}`;
+}
+
 export function resolveDesktopPalette(accentKeyOrHex?: string): ResolvedPalette {
   const accent =
     (accentKeyOrHex && ACCENT_HEX_BY_KEY.get(accentKeyOrHex)) ||
@@ -47,9 +62,9 @@ export function resolveDesktopPalette(accentKeyOrHex?: string): ResolvedPalette 
     muted: '#94a3b8',
     rim: '#334155',
     accent,
-    accentSoft: `color-mix(in srgb, ${accent} 20%, #090b12)`,
-    accentMid: `color-mix(in srgb, ${accent} 65%, #eef3fb)`,
-    accentDeep: `color-mix(in srgb, ${accent} 40%, #090b12)`,
+    accentSoft: mixHex(accent, '#090b12', 0.2),
+    accentMid: mixHex(accent, '#eef3fb', 0.65),
+    accentDeep: mixHex(accent, '#090b12', 0.4),
     midShade: '#64748b',
   };
 }
@@ -78,6 +93,17 @@ function validateChoice(value: unknown): DesktopAgentAvatar | null {
       : { kind: 'gallery', id: candidate.id };
   }
   return null;
+}
+
+function sameServerAvatar(a: AgentAvatar | undefined, b: AgentAvatar | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.character === b.character &&
+    a.palette === b.palette &&
+    (a.accessory ?? null) === (b.accessory ?? null) &&
+    (a.custom_image ?? null) === (b.custom_image ?? null)
+  );
 }
 
 function readEntries(storage: PrefsStorage | null): Record<string, DesktopAgentAvatar> {
@@ -121,16 +147,20 @@ function writeEntries(storage: PrefsStorage | null, entries: Record<string, Desk
 
 export type AgentAvatarsState = {
   entries: Record<string, DesktopAgentAvatar>;
+  server: Record<string, AgentAvatar>;
   unsaved: boolean;
   set(agentId: string, choice: DesktopAgentAvatar): boolean;
   reset(agentId: string): void;
   clear(): void;
+  syncServer(agents: ReadonlyArray<{ id: string; avatar?: AgentAvatar | null }>): void;
+  setServer(agentId: string, avatar: AgentAvatar | null): void;
 };
 
 export function createAgentAvatars(storage: PrefsStorage | null) {
   const initial = readEntries(storage);
   return createStore<AgentAvatarsState>((set, get) => ({
     entries: initial,
+    server: {},
     unsaved: false,
     set(agentId, choice) {
       const id = agentId.trim();
@@ -164,7 +194,34 @@ export function createAgentAvatars(storage: PrefsStorage | null) {
     },
     clear() {
       const saved = writeEntries(storage, {});
-      set({ entries: {}, unsaved: !saved });
+      set({ entries: {}, server: {}, unsaved: !saved });
+    },
+    syncServer(agents) {
+      const prev = get().server;
+      const next: Record<string, AgentAvatar> = {};
+      let changed = false;
+      for (const agent of agents) {
+        const id = agent.id.trim();
+        if (!id || !agent.avatar) continue;
+        next[id] = agent.avatar;
+        if (!sameServerAvatar(prev[id], agent.avatar)) changed = true;
+      }
+      if (!changed && Object.keys(prev).length !== Object.keys(next).length) changed = true;
+      if (changed) set({ server: next });
+    },
+    setServer(agentId, avatar) {
+      const id = agentId.trim();
+      if (!id) return;
+      const prev = get().server;
+      if (!avatar) {
+        if (!(id in prev)) return;
+        const next = { ...prev };
+        delete next[id];
+        set({ server: next });
+        return;
+      }
+      if (sameServerAvatar(prev[id], avatar)) return;
+      set({ server: { ...prev, [id]: avatar } });
     },
   }));
 }
@@ -175,6 +232,42 @@ function isAllowedFile(file: File): boolean {
   if (file.type && ALLOWED_MIME.has(file.type)) return true;
   if (!file.type && ALLOWED_EXT_RE.test(file.name)) return true;
   return false;
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Could not read that image file.'));
+    };
+    reader.onerror = () => reject(new Error('Could not read that image file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function decodeDataUrlToCanvas(dataUrl: string): Promise<HTMLCanvasElement> {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('This device could not prepare the selected image.');
+
+  const img = new Image();
+  img.src = dataUrl;
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Could not decode that image file.'));
+  });
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const side = Math.min(w, h);
+  if (side <= 0) throw new Error('That image has no usable dimensions.');
+  const sx = (w - side) / 2;
+  const sy = (h - side) / 2;
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+  return canvas;
 }
 
 async function decodeToCanvas(file: File): Promise<HTMLCanvasElement> {
@@ -199,38 +292,11 @@ async function decodeToCanvas(file: File): Promise<HTMLCanvasElement> {
     }
   }
 
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = objectUrl;
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Could not decode that image file.'));
-    });
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    const side = Math.min(w, h);
-    if (side <= 0) throw new Error('That image has no usable dimensions.');
-    const sx = (w - side) / 2;
-    const sy = (h - side) / 2;
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    return canvas;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const dataUrl = await readAsDataUrl(file);
+  return decodeDataUrlToCanvas(dataUrl);
 }
 
-export async function prepareDesktopAvatarImage(file: File): Promise<string> {
-  if (!file || file.size <= 0) {
-    throw new Error('Choose a non-empty image file.');
-  }
-  if (file.size > MAX_DESKTOP_AVATAR_UPLOAD_BYTES) {
-    throw new Error('Choose an image smaller than 8 MB.');
-  }
-  if (!isAllowedFile(file)) {
-    throw new Error('Choose a PNG, JPEG, WebP, or SVG image.');
-  }
-  const canvas = await decodeToCanvas(file);
+function encodeCanvas(canvas: HTMLCanvasElement): string {
   const attempts: Array<[string, number | undefined]> = [
     ['image/webp', 0.9],
     ['image/webp', 0.78],
@@ -244,4 +310,31 @@ export async function prepareDesktopAvatarImage(file: File): Promise<string> {
     if (isSafeAvatarDataUrl(url)) return url;
   }
   throw new Error('That image could not be compressed under the 128 KB limit.');
+}
+
+export async function prepareDesktopAvatarImage(file: File): Promise<string> {
+  if (!file || file.size <= 0) {
+    throw new Error('Choose a non-empty image file.');
+  }
+  if (file.size > MAX_DESKTOP_AVATAR_UPLOAD_BYTES) {
+    throw new Error('Choose an image smaller than 8 MB.');
+  }
+  if (!isAllowedFile(file)) {
+    throw new Error('Choose a PNG, JPEG, WebP, or SVG image.');
+  }
+  const canvas = await decodeToCanvas(file);
+  return encodeCanvas(canvas);
+}
+
+export async function rasterizeDesktopGalleryMark(item: GalleryItem, accentKey?: string): Promise<string> {
+  if (item.isLuxury) {
+    if (!isSafeAvatarDataUrl(item.dataUrl)) {
+      throw new Error('That gallery artwork is unavailable.');
+    }
+    return item.dataUrl;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">${item.svg('r', resolveDesktopPalette(accentKey))}</svg>`;
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const canvas = await decodeDataUrlToCanvas(dataUrl);
+  return encodeCanvas(canvas);
 }

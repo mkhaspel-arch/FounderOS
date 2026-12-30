@@ -8,11 +8,13 @@ import {
   type GalleryItem,
   type GalleryPackId,
 } from '../../../../web/src/lib/avatar-gallery-data';
+import { founderos } from '../api';
 import {
   DESKTOP_AVATAR_ACCEPT,
   DESKTOP_AVATAR_ACCENTS,
   agentAvatars,
   prepareDesktopAvatarImage,
+  rasterizeDesktopGalleryMark,
   resolveDesktopPalette,
 } from './agent-avatars';
 
@@ -44,16 +46,23 @@ export function DesktopAvatarPicker({
   agentId,
   agentName,
   onDone,
+  onSaved,
 }: {
   agentId: string;
   agentName: string;
   onDone?: () => void;
+  onSaved?: () => void;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const override = useSyncExternalStore(
     agentAvatars.subscribe,
     () => agentAvatars.getState().entries[agentId],
     () => agentAvatars.getState().entries[agentId],
+  );
+  const serverAvatar = useSyncExternalStore(
+    agentAvatars.subscribe,
+    () => agentAvatars.getState().server[agentId],
+    () => agentAvatars.getState().server[agentId],
   );
   const unsaved = useSyncExternalStore(
     agentAvatars.subscribe,
@@ -73,23 +82,73 @@ export function DesktopAvatarPicker({
     : (AVATAR_GALLERY_PACKS.find(p => p.id === pack)?.items ?? ALL_GALLERY_ITEMS);
 
   const selectedGalleryId = override?.kind === 'gallery' ? override.id : null;
+  const canReset = !!override || !!serverAvatar?.custom_image;
 
-  function chooseGallery(item: GalleryItem) {
+  async function syncCustomImage(src: string) {
+    if (typeof founderos.saveAgentAvatar !== 'function') return;
+    setBusy(true);
+    try {
+      const res = await founderos.saveAgentAvatar({ agentId, customImage: src });
+      if (res.ok) {
+        const prev = agentAvatars.getState().server[agentId];
+        agentAvatars.getState().reset(agentId);
+        agentAvatars.getState().setServer(agentId, { ...prev, custom_image: src });
+        onSaved?.();
+      }
+    } catch {
+      // Keep the local override when the backend is unavailable.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseGallery(item: GalleryItem) {
     setError('');
     if (item.isLuxury) {
       agentAvatars.getState().set(agentId, { kind: 'gallery', id: item.id });
     } else {
       agentAvatars.getState().set(agentId, { kind: 'gallery', id: item.id, accent: accentKey });
     }
+    if (typeof founderos.saveAgentAvatar !== 'function') return;
+    try {
+      setBusy(true);
+      const src = await rasterizeDesktopGalleryMark(item, accentKey);
+      const res = await founderos.saveAgentAvatar({ agentId, customImage: src });
+      if (res.ok) {
+        const prev = agentAvatars.getState().server[agentId];
+        agentAvatars.getState().reset(agentId);
+        agentAvatars.getState().setServer(agentId, { ...prev, custom_image: src });
+        onSaved?.();
+      }
+    } catch {
+      // Keep local vector/luxury override on failure.
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function chooseAccent(nextKey: string) {
+  async function chooseAccent(nextKey: string) {
     setAccentKey(nextKey);
     setError('');
     if (!selectedGalleryId) return;
     const current = findGalleryItem(selectedGalleryId);
-    if (current && !current.isLuxury) {
-      agentAvatars.getState().set(agentId, { kind: 'gallery', id: current.id, accent: nextKey });
+    if (!current || current.isLuxury) return;
+    agentAvatars.getState().set(agentId, { kind: 'gallery', id: current.id, accent: nextKey });
+    if (typeof founderos.saveAgentAvatar !== 'function') return;
+    try {
+      setBusy(true);
+      const src = await rasterizeDesktopGalleryMark(current, nextKey);
+      const res = await founderos.saveAgentAvatar({ agentId, customImage: src });
+      if (res.ok) {
+        const prev = agentAvatars.getState().server[agentId];
+        agentAvatars.getState().reset(agentId);
+        agentAvatars.getState().setServer(agentId, { ...prev, custom_image: src });
+        onSaved?.();
+      }
+    } catch {
+      // Keep local override on failure.
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -100,9 +159,31 @@ export function DesktopAvatarPicker({
     try {
       const src = await prepareDesktopAvatarImage(file);
       const ok = agentAvatars.getState().set(agentId, { kind: 'image', src });
-      if (!ok) setError('Could not save that image for this agent.');
+      if (!ok) {
+        setError('Could not save that image for this agent.');
+        return;
+      }
+      await syncCustomImage(src);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open that image file.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetAvatar() {
+    setError('');
+    agentAvatars.getState().reset(agentId);
+    if (typeof founderos.saveAgentAvatar !== 'function') return;
+    setBusy(true);
+    try {
+      const res = await founderos.saveAgentAvatar({ agentId, reset: true });
+      if (res.ok) {
+        agentAvatars.getState().setServer(agentId, null);
+        onSaved?.();
+      }
+    } catch {
+      // Local override is already cleared.
     } finally {
       setBusy(false);
     }
@@ -149,7 +230,7 @@ export function DesktopAvatarPicker({
                   title={a.name}
                   aria-label={a.name}
                   aria-pressed={active}
-                  onClick={() => chooseAccent(a.key)}
+                  onClick={() => void chooseAccent(a.key)}
                   className={cn(
                     'size-4 rounded-full border border-g-line outline-none focus-visible:glass-focus',
                     active && 'ring-2 ring-g-ink ring-offset-1 ring-offset-transparent',
@@ -173,7 +254,7 @@ export function DesktopAvatarPicker({
               aria-label={item.name}
               aria-pressed={active}
               title={item.desc}
-              onClick={() => chooseGallery(item)}
+              onClick={() => void chooseGallery(item)}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-input border border-g-line bg-g-card-2 p-1.5 text-center outline-none glass-transition hover:glass-row-hover focus-visible:glass-focus',
                 active && 'border-g-accent ring-1 ring-g-accent',
@@ -206,15 +287,12 @@ export function DesktopAvatarPicker({
           className={cn(chip, 'gap-1 text-g-ink disabled:opacity-50')}
         >
           <Upload className="size-3" />
-          {busy ? 'Preparing...' : 'Upload art'}
+          {busy ? 'Saving...' : 'Upload art'}
         </button>
         <button
           type="button"
-          disabled={!override}
-          onClick={() => {
-            setError('');
-            agentAvatars.getState().reset(agentId);
-          }}
+          disabled={!canReset || busy}
+          onClick={() => void resetAvatar()}
           className={cn(chip, 'gap-1 disabled:opacity-40')}
         >
           <RotateCcw className="size-3" />

@@ -85,7 +85,7 @@ export function AgentsBoard({ feed, active, moving = active }: { feed: OrgFeed; 
   const state = model ? (error ? 'stale' : 'ok') : error ? 'unreachable' : 'loading';
   const selectedAgent = selected ? (agentsById.get(selected) ?? null) : null;
   const portrait = (agent: Agent, size: number) => <GlassAgent id={agent.id} size={size} selected={selected === agent.id}
-    running={!error && isAgentRunning(agent.status)} moving={moving} customImage={agent.avatar?.custom_image} />;
+    running={!error && isAgentRunning(agent.status)} moving={moving} avatar={agent.avatar} customImage={agent.avatar?.custom_image} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col text-body" data-org-state={state} data-agent-total={model?.totalAgents ?? 0}
@@ -194,6 +194,7 @@ export function AgentsBoard({ feed, active, moving = active }: { feed: OrgFeed; 
                 activity={data.activity ? recentFor(data.activity, selectedAgent.id, DETAIL_ROWS) : null}
                 activityError={data.activityError}
                 now={now}
+                onSaved={refresh}
                 onClose={() => setSelected(null)}
               />
             ) : null}
@@ -274,6 +275,7 @@ function AgentDetails(props: {
   activity: ActivityEvent[] | null;
   activityError: string | null;
   now: number;
+  onSaved?: () => void;
   onClose(): void;
 }) {
   const { agent, department, parent, activity, activityError, now } = props;
@@ -313,7 +315,7 @@ function AgentDetails(props: {
           {editing ? 'Done' : 'Customize icon'}
         </button>
       </div>
-      {editing && <DesktopAvatarPicker agentId={agent.id} agentName={agent.name} onDone={() => setEditing(false)} />}
+      {editing && <DesktopAvatarPicker agentId={agent.id} agentName={agent.name} onSaved={props.onSaved} onDone={() => setEditing(false)} />}
       <dl className="m-0 grid grid-cols-[84px_minmax(0,1fr)] gap-x-2 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">

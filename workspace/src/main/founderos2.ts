@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { ActivityEventSchema, type ActivityEvent } from '../shared/activity';
-import type { OrgResult } from '../shared/channels';
+import type { AgentAvatarSaveRequest, OrgResult } from '../shared/channels';
 import { AgentSchema, CONDUCTOR_ID, DepartmentSchema, type Agent, type Department } from '../shared/org';
 import {
   isLoopbackUrl,
@@ -16,6 +16,7 @@ import {
   LOCAL_FOUNDEROS_2_WEB_URL,
   type WebMode,
 } from '../shared/urls';
+import type { ActionResult } from '../shared/workspace-data';
 import { fetchOrg, type Fetcher, type FetchResponse } from './backend';
 
 type Reason = 'unreachable' | 'http' | 'invalid';
@@ -43,9 +44,9 @@ const CsrfSchema = z.object({ csrf_token: z.string().min(1) });
 
 const WorkspaceRowSchema = z.object({
   id: z.string().min(1),
-  name: z.string().default(''),
-  slug: z.string().default(''),
-  settings: z.record(z.string(), z.unknown()).optional(),
+  name: z.string().nullish().transform((v) => v ?? ''),
+  slug: z.string().nullish().transform((v) => v ?? ''),
+  settings: z.record(z.string(), z.unknown()).nullish(),
 });
 const WorkspacesListSchema = z.object({ workspaces: z.array(WorkspaceRowSchema) });
 
@@ -57,7 +58,9 @@ const FosDepartmentSchema = z.object({
   colour_token: z.string().nullish(),
   position: z.number().nullish(),
 });
-const FosDepartmentsListSchema = z.object({ items: z.array(FosDepartmentSchema) });
+const FosDepartmentsListSchema = z.object({
+  items: z.array(FosDepartmentSchema).nullish().transform((v) => v ?? []),
+});
 
 const FosAvatarSchema = z.object({
   character: z.string().nullish(),
@@ -80,7 +83,7 @@ const FosAgentSchema = z.object({
   avatar: FosAvatarSchema.nullish(),
 });
 const FosAgentsListSchema = z.object({
-  items: z.array(FosAgentSchema),
+  items: z.array(FosAgentSchema).nullish().transform((v) => v ?? []),
   next_cursor: z.string().nullish(),
 });
 
@@ -91,10 +94,12 @@ const FosActivityItemSchema = z.object({
   summary: z.string().nullish(),
   ok: z.boolean().nullish(),
 });
-const FosActivityListSchema = z.object({ items: z.array(FosActivityItemSchema) });
+const FosActivityListSchema = z.object({
+  items: z.array(FosActivityItemSchema).nullish().transform((v) => v ?? []),
+});
 
 const FosToolsListSchema = z.object({
-  items: z.array(z.object({ name: z.string().min(1) })),
+  items: z.array(z.object({ name: z.string().min(1) })).nullish().transform((v) => v ?? []),
 });
 
 export type DirectorySnapshot = {
@@ -107,6 +112,7 @@ export type FounderOS2Client = {
   readonly baseUrl: string;
   fetchOrg(): Promise<OrgResult>;
   readDirectory(): Promise<DirectorySnapshot | null>;
+  saveAvatar(req: AgentAvatarSaveRequest): Promise<ActionResult>;
 };
 
 const MAX_AGENT_PAGES = 5;
@@ -170,6 +176,8 @@ export function createFounderOS2Client(options: {
   const cookies = new Map<string, string>();
   let cachedWorkspaceId: string | null = null;
   let pendingSession: Promise<void> | null = null;
+  let csrfToken: string | null = null;
+  const agentMeta = new Map<string, { rawId: string; character: string; palette: string; accessory: string | null }>();
 
   function recordCookies(res: FetchResponse): void {
     const raw =
@@ -194,10 +202,11 @@ export function createFounderOS2Client(options: {
   }
 
   async function requestJson(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     route: string,
     extraHeaders: Record<string, string> = {},
     limitMs = timeoutMs,
+    body?: string,
   ): Promise<{ ok: boolean; status: number; body: unknown }> {
     const url = baseUrl + route;
     const ctl = new AbortController();
@@ -207,7 +216,11 @@ export function createFounderOS2Client(options: {
       ctl.abort();
     }, limitMs);
     const tooSlow = () => new Failure('unreachable', `${url} timed out after ${limitMs} ms`);
-    const headers: Record<string, string> = { accept: 'application/json', ...extraHeaders };
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...extraHeaders,
+    };
     const cookie = cookieHeader();
     if (cookie) headers.cookie = cookie;
     try {
@@ -217,6 +230,7 @@ export function createFounderOS2Client(options: {
           method,
           signal: ctl.signal,
           headers,
+          ...(body !== undefined ? { body } : {}),
           credentials: loopback ? 'include' : 'omit',
         });
       } catch (err) {
@@ -225,8 +239,8 @@ export function createFounderOS2Client(options: {
       recordCookies(res);
       if (!res.ok) return { ok: false, status: res.status, body: null };
       try {
-        const body = await res.json();
-        return { ok: true, status: res.status, body };
+        const parsedBody = await res.json();
+        return { ok: true, status: res.status, body: parsedBody };
       } catch {
         throw timedOut ? tooSlow() : new Failure('invalid', `${url} did not return JSON`);
       }
@@ -235,22 +249,29 @@ export function createFounderOS2Client(options: {
     }
   }
 
+  async function ensureCsrfToken(force = false): Promise<string> {
+    if (!force && csrfToken) return csrfToken;
+    const csrfRes = await requestJson('GET', '/api/v1/auth/csrf');
+    if (!csrfRes.ok) {
+      throw new Failure('http', `${baseUrl}/api/v1/auth/csrf answered HTTP ${csrfRes.status}`);
+    }
+    const csrf = CsrfSchema.safeParse(csrfRes.body);
+    if (!csrf.success) {
+      throw new Failure('invalid', `/api/v1/auth/csrf ${firstIssue(csrf.error)}`);
+    }
+    csrfToken = csrf.data.csrf_token;
+    return csrfToken;
+  }
+
   async function ensureLocalSession(): Promise<void> {
     if (!loopback) {
       throw new Failure('http', `${baseUrl}/api/v1/workspaces answered HTTP 401`);
     }
     if (pendingSession) return pendingSession;
     pendingSession = (async () => {
-      const csrfRes = await requestJson('GET', '/api/v1/auth/csrf');
-      if (!csrfRes.ok) {
-        throw new Failure('http', `${baseUrl}/api/v1/auth/csrf answered HTTP ${csrfRes.status}`);
-      }
-      const csrf = CsrfSchema.safeParse(csrfRes.body);
-      if (!csrf.success) {
-        throw new Failure('invalid', `/api/v1/auth/csrf ${firstIssue(csrf.error)}`);
-      }
+      const token = await ensureCsrfToken(true);
       const localRes = await requestJson('POST', '/api/v1/auth/local', {
-        'X-CSRF-Token': csrf.data.csrf_token,
+        'X-CSRF-Token': token,
       });
       if (!localRes.ok) {
         throw new Failure('http', `${baseUrl}/api/v1/auth/local answered HTTP ${localRes.status}`);
@@ -345,6 +366,12 @@ export function createFounderOS2Client(options: {
       for (const row of parsed.data.items) {
         const mapped = mapAgent(row);
         if (mapped.isConductor) conductorRawId = row.id;
+        agentMeta.set(mapped.agent.id, {
+          rawId: row.id,
+          character: row.avatar?.character || (mapped.isConductor ? 'orbit' : 'pip'),
+          palette: row.avatar?.palette || 'cat-8',
+          accessory: row.avatar?.accessory ?? null,
+        });
         agents.push(mapped.agent);
       }
       const next = parsed.data.next_cursor?.trim() ?? '';
@@ -442,16 +469,65 @@ export function createFounderOS2Client(options: {
     }
   }
 
+  async function saveAvatar(req: AgentAvatarSaveRequest): Promise<ActionResult> {
+    try {
+      const wsId = await resolveWorkspaceId(true);
+      let meta = agentMeta.get(req.agentId);
+      if (!meta) {
+        await fetchAgents(wsId);
+        meta = agentMeta.get(req.agentId);
+      }
+      if (req.agentId === CONDUCTOR_ID && !meta) {
+        return { ok: false, error: 'Conductor agent was not found on FounderOS.' };
+      }
+      const rawId = meta?.rawId ?? req.agentId;
+      const route = `/api/v1/fos/agents/${encodeURIComponent(rawId)}/avatar`;
+      const payload = req.reset
+        ? undefined
+        : JSON.stringify({
+            character: req.character || meta?.character || (req.agentId === CONDUCTOR_ID ? 'orbit' : 'pip'),
+            palette: req.palette || meta?.palette || 'cat-8',
+            accessory: req.accessory !== undefined ? req.accessory : (meta?.accessory ?? null),
+            custom_image: req.customImage ?? '',
+          });
+
+      const sendOnce = async (forceCsrf: boolean) => {
+        const token = await ensureCsrfToken(forceCsrf);
+        return requestJson(
+          req.reset ? 'DELETE' : 'PUT',
+          route,
+          { 'X-Workspace-ID': wsId, 'X-CSRF-Token': token },
+          timeoutMs,
+          payload,
+        );
+      };
+
+      let res = await sendOnce(false);
+      if ((res.status === 401 || res.status === 403) && loopback) {
+        await ensureLocalSession();
+        res = await sendOnce(true);
+      }
+      if (!res.ok) {
+        return { ok: false, error: `${baseUrl}${route} answered HTTP ${res.status}` };
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
   return {
     baseUrl,
     fetchOrg: () => runFetchOrg(false),
     readDirectory,
+    saveAvatar,
   };
 }
 
 export type OrgFetcher = {
   fetch(): Promise<OrgResult>;
   readDirectory(): Promise<DirectorySnapshot | null>;
+  saveAvatar(req: AgentAvatarSaveRequest): Promise<ActionResult>;
 };
 
 export function createOrgFetcher(options: {
@@ -531,7 +607,14 @@ export function createOrgFetcher(options: {
     return null;
   }
 
-  return { fetch, readDirectory };
+  async function saveAvatar(req: AgentAvatarSaveRequest): Promise<ActionResult> {
+    if (latch === 'founderos2-base') return baseClient.saveAvatar(req);
+    if (latch === 'founderos2-fallback' && fallbackClient) return fallbackClient.saveAvatar(req);
+    if (latch === null && fallbackClient) return fallbackClient.saveAvatar(req);
+    return { ok: false, error: 'FounderOS 2.0 backend is not active.' };
+  }
+
+  return { fetch, readDirectory, saveAvatar };
 }
 
 export type WebTarget = { url: string; mode: WebMode };

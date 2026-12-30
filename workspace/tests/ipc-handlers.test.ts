@@ -250,6 +250,7 @@ describe('who may call', () => {
       [
         CH.config,
         CH.org,
+        CH.agentAvatarSave,
         CH.usage,
         CH.usageHistory,
         CH.hardwareSources,

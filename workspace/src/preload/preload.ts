@@ -20,6 +20,7 @@ function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void):
 const api: FounderosApi = {
   config: () => ipcRenderer.invoke(CH.config),
   org: () => ipcRenderer.invoke(CH.org),
+  saveAgentAvatar: (req) => ipcRenderer.invoke(CH.agentAvatarSave, req),
   optimalMap: () => ipcRenderer.invoke(CH.optimalMap),
   revealMemory: id => ipcRenderer.invoke(CH.revealMemory, id),
   usage: () => ipcRenderer.invoke(CH.usage),

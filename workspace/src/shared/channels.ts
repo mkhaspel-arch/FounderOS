@@ -44,6 +44,7 @@ import type {
 export const CH = {
   config: 'bos:config',
   org: 'bos:org',
+  agentAvatarSave: 'bos:agents:avatar-save',
   optimalMap: 'bos:optimal-map',
   revealMemory: 'bos:memory:reveal',
   usage: 'bos:usage',
@@ -154,9 +155,19 @@ export type MenuCommand =
   /** Show one FounderOS page in APPS; the route must be one of the rail's. */
   | { type: 'open-app'; route: string };
 
+export type AgentAvatarSaveRequest = {
+  agentId: string;
+  character?: string;
+  palette?: string;
+  accessory?: string | null;
+  customImage?: string | null;
+  reset?: boolean;
+};
+
 export interface FounderosApi {
   config(): Promise<AppConfig>;
   org(): Promise<OrgResult>;
+  saveAgentAvatar?(req: AgentAvatarSaveRequest): Promise<ActionResult>;
   optimalMap(): Promise<OptimalMapResult>;
   revealMemory(id: string): Promise<ActionResult>;
   usage(): Promise<UsageReport>;

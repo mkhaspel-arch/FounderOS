@@ -151,3 +151,58 @@ test('DesktopAvatarPicker renders all 46 gallery options, 6 accents, upload inpu
   expect(html).toContain('Upload art');
   expect(html).toContain('Reset');
 });
+
+test('GlassAgent renders all 12 catalog sigils, palettes, ornaments, and live syncServer mirror', () => {
+  const keys = ['pip', 'juno', 'bolt', 'fern', 'moss', 'nova', 'kit', 'drift', 'orbit', 'quill', 'ember', 'tock'];
+  const palettes: Array<[string, string]> = [
+    ['cat-7', '#eab308'],
+    ['cat-8', '#22d3ee'],
+    ['cat-9', '#fb7185'],
+    ['cat-10', '#4ade80'],
+    ['cat-11', '#fb923c'],
+  ];
+  const accessories = ['headset', 'glasses', 'cap', 'scarf', 'badge'];
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i]!;
+    const [paletteKey, hex] = palettes[i % palettes.length]!;
+    const accessory = accessories[i % accessories.length]!;
+    const html = renderToStaticMarkup(createElement(GlassAgent, {
+      id: `agent-${key}`,
+      size: 48,
+      avatar: { character: key, palette: paletteKey, accessory, custom_image: null },
+    }));
+    expect(html, key).toContain(`data-catalog-sigil="${key}"`);
+    expect(html, key).toContain(hex);
+    expect(html, key).toContain(`data-accessory="${accessory}"`);
+  }
+
+  // Small size hides ornament.
+  const tiny = renderToStaticMarkup(createElement(GlassAgent, {
+    id: 'agent-small',
+    size: 24,
+    avatar: { character: 'nova', palette: 'cat-9', accessory: 'cap', custom_image: null },
+  }));
+  expect(tiny).toContain('data-catalog-sigil="nova"');
+  expect(tiny).not.toContain('data-accessory=');
+
+  // syncServer updates Conductor and workers globally without touching persisted localStorage entries.
+  const storage = memoryStorage();
+  const isolated = createAgentAvatars(storage);
+  isolated.getState().syncServer([
+    { id: 'conductor', avatar: { character: 'ember', palette: 'cat-7', accessory: 'cap', custom_image: null } },
+  ]);
+  expect(isolated.getState().server.conductor?.character).toBe('ember');
+  expect(isolated.getState().entries).toEqual({});
+  expect(storage.map.get('founderos.agent.avatars')).toBeUndefined();
+  isolated.getState().clear();
+  expect(isolated.getState().server).toEqual({});
+
+  agentAvatars.getState().syncServer([
+    { id: 'conductor', avatar: { character: 'ember', palette: 'cat-7', accessory: 'cap', custom_image: null } },
+  ]);
+  const conductorHtml = renderToStaticMarkup(createElement(GlassAgent, { id: 'conductor', size: 62, moving: true }));
+  expect(conductorHtml).toContain('data-catalog-sigil="ember"');
+  expect(conductorHtml).toContain('#eab308');
+  expect(conductorHtml).toContain('data-accessory="cap"');
+  expect(conductorHtml).toContain('data-conductor-gaze');
+});

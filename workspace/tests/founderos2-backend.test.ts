@@ -455,3 +455,93 @@ test('followGuestTheme in founderos2 mode inserts only HIDE_OS_SIDEBAR_CSS', asy
   expect(inserted[0]).toContain('[data-slot="sidebar"] { display: none !important; }');
   expect(inserted[0]).not.toContain('html, body { background: transparent !important; }');
 });
+
+test('Go nil settings and items normalize cleanly', async () => {
+  const client = createFounderOS2Client({
+    baseUrl: 'http://127.0.0.1:8801',
+    fetcher: async (url) => {
+      if (url.endsWith('/workspaces')) return jsonRes(200, { workspaces: [{ id: 'ws-null', name: null, slug: null, settings: null }] });
+      if (url.endsWith('/departments')) return jsonRes(200, { items: null });
+      if (url.includes('/agents?limit=')) return jsonRes(200, { items: null, next_cursor: null });
+      if (url.includes('/agents/activity')) return jsonRes(200, { items: null });
+      return jsonRes(404, {});
+    },
+  });
+  const res = await client.fetchOrg();
+  expect(res).toMatchObject({ ok: true, departments: [], agents: [], activity: [] });
+});
+
+test('saveAvatar handles CSRF, Conductor UUID mapping, PUT/DELETE, 401 retry, and OrgFetcher delegation', async () => {
+  const calls: Array<{ method: string; url: string; headers: Record<string, string>; body?: string }> = [];
+  let authed = false;
+  let force401Once = true;
+
+  const fetcher: Fetcher = async (url, init) => {
+    calls.push({ method: init.method, url, headers: init.headers, body: init.body });
+    if (url.endsWith('/api/departments') || url.endsWith('/api/agents') || url.endsWith('/api/agents/activity')) {
+      throw new Error('ECONNREFUSED');
+    }
+    if (url.endsWith('/api/v1/auth/csrf')) {
+      return jsonRes(200, { csrf_token: 'csrf-tok-1' }, ['csrf_token=csrf-tok-1; Path=/']);
+    }
+    if (url.endsWith('/api/v1/auth/local')) {
+      authed = true;
+      return jsonRes(200, { ok: true }, ['session_token=sess-1; Path=/']);
+    }
+    if (url.endsWith('/api/v1/workspaces')) {
+      if (!authed) return jsonRes(401, {});
+      return jsonRes(200, { workspaces: [{ id: 'ws-1', slug: 'main', settings: null }] });
+    }
+    if (url.endsWith('/api/v1/fos/settings/departments')) {
+      return jsonRes(200, { items: [] });
+    }
+    if (url.includes('/api/v1/fos/agents?limit=')) {
+      return jsonRes(200, {
+        items: [{
+          id: 'cond-uuid-99',
+          slug: 'conductor',
+          name: 'Conductor',
+          status: 'idle',
+          avatar: { character: 'orbit', palette: 'cat-8', accessory: 'glasses', custom_image: null },
+        }],
+      });
+    }
+    if (url.includes('/api/v1/fos/agents/activity')) {
+      return jsonRes(200, { items: [] });
+    }
+    if (url.endsWith('/api/v1/fos/agents/cond-uuid-99/avatar')) {
+      if (init.method === 'PUT' && force401Once) {
+        force401Once = false;
+        return jsonRes(401, {});
+      }
+      return jsonRes(200, { ok: true });
+    }
+    return jsonRes(404, {});
+  };
+
+  const org = createOrgFetcher({
+    fetcher,
+    baseUrl: 'http://127.0.0.1:4100',
+    fallbackUrl: 'http://127.0.0.1:8801',
+  });
+  expect((await org.fetch()).ok).toBe(true);
+
+  const putRes = await org.saveAvatar({ agentId: 'conductor', customImage: SAMPLE_PNG });
+  expect(putRes).toEqual({ ok: true });
+  const putCalls = calls.filter(c => c.method === 'PUT' && c.url.endsWith('/api/v1/fos/agents/cond-uuid-99/avatar'));
+  expect(putCalls).toHaveLength(2); // first 401, then retried after local session refresh
+  expect(putCalls[1]!.headers['X-Workspace-ID']).toBe('ws-1');
+  expect(putCalls[1]!.headers['X-CSRF-Token']).toBe('csrf-tok-1');
+  expect(JSON.parse(putCalls[1]!.body!)).toEqual({
+    character: 'orbit',
+    palette: 'cat-8',
+    accessory: 'glasses',
+    custom_image: SAMPLE_PNG,
+  });
+
+  const delRes = await org.saveAvatar({ agentId: 'conductor', reset: true });
+  expect(delRes).toEqual({ ok: true });
+  const delCall = calls.find(c => c.method === 'DELETE' && c.url.endsWith('/api/v1/fos/agents/cond-uuid-99/avatar'));
+  expect(delCall).toBeDefined();
+  expect(delCall!.headers['X-CSRF-Token']).toBe('csrf-tok-1');
+});

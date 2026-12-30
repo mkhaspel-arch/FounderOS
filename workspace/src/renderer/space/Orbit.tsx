@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { oneLine } from '../../shared/activity';
-import { CONDUCTOR_ID } from '../../shared/org';
+import { CONDUCTOR_ID, type AgentAvatar } from '../../shared/org';
 import { GlassAgent } from './GlassAgent';
 import { arc, arm, guides, isAgentRunning, orbitPoint, pair, type Member, type Team } from './agent-map';
 import { sessionLabel, type BuildSession } from './sessions';
@@ -27,7 +27,7 @@ function AgentNode({ r, team, agent, moving }: { r: number; team: Team; agent: M
     {moving && agent.recent && <circle key={agent.event?.at} data-agent-result={agent.id} className="orbit-result"
       r="11" fill="none" stroke={agent.event?.ok === false ? 'var(--g-err)' : color} strokeWidth="1.6" />}
     <circle r="11.6" className="orbit-face" fill="var(--g-bg)" stroke={color} strokeOpacity={agent.running ? .8 : .28} />
-    <g transform="translate(-12 -12)"><GlassAgent id={agent.id} size={24} running={agent.running} moving={moving} sales={/^sales\b/i.test(team.name)} customImage={agent.avatar?.custom_image} /></g>
+    <g transform="translate(-12 -12)"><GlassAgent id={agent.id} size={24} running={agent.running} moving={moving} sales={/^sales\b/i.test(team.name)} avatar={agent.avatar} customImage={agent.avatar?.custom_image} /></g>
   </g>;
 }
 
@@ -44,7 +44,7 @@ export function MapButton({ label, onClick, children, ...attributes }: {
 
 type Props = {
   teams: Team[]; focus?: Team; selected?: string; studio: boolean; moving: boolean; live: BuildSession[];
-  conductorRunning?: boolean; conductorAvatar?: string | null; onAsk?: () => void;
+  conductorRunning?: boolean; conductorAvatar?: string | AgentAvatar | null; onAsk?: () => void;
   onFocus(id: string | null): void; onAgent(id: string): void; onReveal(id: string): void; onMemory(): void;
 };
 
@@ -282,7 +282,14 @@ export function Orbit(props: Props) {
             strokeOpacity=".66" strokeWidth="2"/>)}
         </g>
         <g transform="translate(-31 -31)">
-          <GlassAgent id={CONDUCTOR_ID} size={62} running={props.conductorRunning} moving={moving} customImage={props.conductorAvatar} />
+          <GlassAgent
+            id={CONDUCTOR_ID}
+            size={62}
+            running={props.conductorRunning}
+            moving={moving}
+            avatar={typeof props.conductorAvatar === 'object' ? props.conductorAvatar : undefined}
+            customImage={typeof props.conductorAvatar === 'string' ? props.conductorAvatar : props.conductorAvatar?.custom_image}
+          />
         </g>
         {focus ? <text fill="var(--g-ink)" fontSize="16" y="74">{focus.name} · {agentCount(focus.agents.length)}</text>
           : !ask && <text y="66" fontSize="14" fontWeight="550" fill="var(--g-ink)" stroke="var(--g-bg)" strokeWidth="4" paintOrder="stroke">Memory</text>}

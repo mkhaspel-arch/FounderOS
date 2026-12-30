@@ -47,6 +47,7 @@ export const DepartmentsResponseSchema = z.object({ departments: z.array(Departm
 export const AgentsResponseSchema = z.object({ agents: z.array(AgentSchema) });
 
 export type Department = z.infer<typeof DepartmentSchema>;
+export type AgentAvatar = z.infer<typeof AgentAvatarSchema>;
 export type Agent = z.infer<typeof AgentSchema>;
 
 export type AgentNode = { agent: Agent; children: AgentNode[] };

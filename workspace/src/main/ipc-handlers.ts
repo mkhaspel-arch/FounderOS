@@ -17,7 +17,7 @@ import type { HardwareResult, HardwareSources } from '../shared/hardware';
 import { SSH_TARGET } from '../shared/hardware';
 import { SandboxActivitySchema } from '../shared/sandbox-activity';
 import { MacHostResultSchema, MacHostSchema, MacSaveSchema } from '../shared/mac-vms';
-import { CH, PARADEV_SETTINGS, type AppConfig, type ChatSendResult, type ChatStatus, type OrgResult, type PtyCreateResult } from '../shared/channels';
+import { CH, PARADEV_SETTINGS, type AgentAvatarSaveRequest, type AppConfig, type ChatSendResult, type ChatStatus, type OrgResult, type PtyCreateResult } from '../shared/channels';
 import {
   ChatCancelSchema,
   ChatSendSchema,
@@ -74,6 +74,7 @@ export type IpcDeps = {
   smoke: boolean;
   config(): AppConfig | Promise<AppConfig>;
   org(): Promise<OrgResult>;
+  saveAgentAvatar?(req: AgentAvatarSaveRequest): Promise<ActionResult>;
   optimalMap(): Promise<OptimalMapResult>;
   revealMemory(id: string): Promise<ActionResult>;
   usage(): Promise<UsageReport>;
@@ -163,6 +164,26 @@ export function createIpcHandlers(deps: IpcDeps): {
     invoke: {
       [CH.config]: invoke(() => deps.config()),
       [CH.org]: invoke(() => deps.org()),
+      [CH.agentAvatarSave]: call(
+        z.object({
+          agentId: z.string().trim().min(1).max(128),
+          character: z.string().trim().min(1).max(32).optional(),
+          palette: z.string().trim().min(1).max(32).optional(),
+          accessory: z.string().trim().max(32).nullable().optional(),
+          customImage: z
+            .string()
+            .max(131_072)
+            .regex(/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/)
+            .nullable()
+            .optional(),
+          reset: z.boolean().optional(),
+        }),
+        ActionResultSchema,
+        async (req) =>
+          deps.saveAgentAvatar
+            ? deps.saveAgentAvatar(req)
+            : { ok: false, error: 'Avatar saving is not available.' },
+      ),
       [CH.optimalMap]: call(z.undefined(), OptimalMapResultSchema, deps.optimalMap),
       [CH.revealMemory]: call(z.string().regex(/^[a-f0-9]{64}$/), ActionResultSchema, deps.revealMemory, { outside: true }),
       [CH.usage]: invoke(() => deps.usage()),

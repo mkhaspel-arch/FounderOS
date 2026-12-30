@@ -15,6 +15,7 @@ import { SpaceCanvas } from '../space/SpaceCanvas';
 import { AgentsTab } from '../space/AgentsTab';
 import { AgentViews } from '../space/AgentViews';
 import { ACTIVE_ORG_MS } from '../space/agent-map';
+import { agentAvatars } from '../space/agent-avatars';
 import { agentSources } from '../space/agent-projects';
 import { SpaceHud } from '../space/SpaceHud';
 import { SpaceSidebar } from '../space/SpaceSidebar';
@@ -54,6 +55,7 @@ function useOrg(baseUrl: string, reloadSeq: number, mapVisible: boolean): OrgFee
     try {
       const r: OrgResult = await founderos.org();
       if (r.ok) {
+        agentAvatars.getState().syncServer(r.agents);
         setData(r);
         setError(null);
       } else {
@@ -78,7 +80,12 @@ function useOrg(baseUrl: string, reloadSeq: number, mapVisible: boolean): OrgFee
     tick();
     const timer = setInterval(tick, mapVisible ? ACTIVE_ORG_MS : REFRESH_MS);
     document.addEventListener('visibilitychange', tick);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
   }, [refresh, mapVisible]);
 
   useEffect(() => {
